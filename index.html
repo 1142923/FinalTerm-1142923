@@ -406,6 +406,7 @@ function toast(msg){
 /* ---------- three.js marshmallow board ---------- */
 let scene,camera,renderer,boardGroup,raycaster,mouse;
 let gridPlanes=[], stoneMeshes={}, hoverMesh=null;
+let lastMoveMarker=null, coordinateGroup=null, lastMove=null;
 let underParticles=null;
 let underVel=null;
 let camState = {theta:0.7, phi:0.95, radius:10};
@@ -445,8 +446,12 @@ function init3D(){
 
   renderer.domElement.addEventListener('contextmenu', e=>e.preventDefault());
   renderer.domElement.addEventListener('mousedown', onDown);
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', ()=>dragging=false);
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', ()=>dragging=false);
+  renderer.domElement.style.touchAction='none';
   renderer.domElement.addEventListener('wheel', onWheel, {passive:true});
   window.addEventListener('resize', onResize);
 
@@ -525,7 +530,7 @@ function makeMarshmallowBoard(){
 
 function rebuildBoard(){
   while(boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
-  gridPlanes=[]; stoneMeshes={}; hoverMesh=null;
+  gridPlanes=[]; stoneMeshes={}; hoverMesh=null; lastMoveMarker=null; lastMove=null;
   BOARD_HALF = (SIZE-1)*SPACING/2;
 
   boardGroup.add(makeMarshmallowBoard());
@@ -545,6 +550,28 @@ function rebuildBoard(){
   const pMat = new THREE.PointsMaterial({color:0xff8fc3, size:0.08, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
   underParticles = new THREE.Points(pGeo, pMat);
   boardGroup.add(underParticles);
+
+  // coordinate labels (A..I / 1..9) as canvas sprites
+  if(coordinateGroup){ boardGroup.remove(coordinateGroup); }
+  coordinateGroup = new THREE.Group();
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(let i=0;i<SIZE;i++){
+    const mkLabel = (text,x,z)=>{
+      const c=document.createElement('canvas'); c.width=128; c.height=128;
+      const cx=c.getContext('2d');
+      cx.fillStyle='rgba(255,255,255,.0)'; cx.fillRect(0,0,128,128);
+      cx.font='bold 72px sans-serif'; cx.textAlign='center'; cx.textBaseline='middle';
+      cx.fillStyle='#111'; cx.fillText(text,64,64);
+      const tex=new THREE.CanvasTexture(c);
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+      sp.position.set(x,0.22,z); sp.scale.set(0.55,0.55,1);
+      coordinateGroup.add(sp);
+    };
+    const p=i*SPACING-BOARD_HALF;
+    mkLabel(letters[i], p, -BOARD_HALF-0.55);       // columns across top
+    mkLabel(String(i+1), -BOARD_HALF-0.55, p);      // rows down left
+  }
+  boardGroup.add(coordinateGroup);
 
   const lineMat = new THREE.LineBasicMaterial({color:0x111111, transparent:false, opacity:1.0});
   for(let i=0;i<SIZE;i++){
@@ -573,6 +600,27 @@ function rebuildBoard(){
   boardGroup.add(hoverMesh);
 
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r] && board[r][c]) addStoneMesh(r,c,board[r][c]);
+}
+
+function setLastMoveMarker(r,c,color){
+  if(lastMoveMarker){ boardGroup.remove(lastMoveMarker); }
+  const p=gridToWorld(r,c);
+  const g=new THREE.Group();
+  const ring=new THREE.Mesh(
+    new THREE.TorusGeometry(0.36,0.045,12,32),
+    new THREE.MeshBasicMaterial({color: color===1?0x7cffc4:0xffd27c, transparent:true, opacity:0.95, depthTest:false})
+  );
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(p.x,0.34,p.z);
+  g.add(ring);
+  const dot=new THREE.Mesh(
+    new THREE.SphereGeometry(0.07,12,12),
+    new THREE.MeshBasicMaterial({color:0xffffff, depthTest:false})
+  );
+  dot.position.set(p.x,0.34,p.z);
+  g.add(dot);
+  boardGroup.add(g);
+  lastMoveMarker=g;
 }
 
 function addStoneMesh(r,c,color){
@@ -604,6 +652,17 @@ function onDown(e){
   if(e.button!==0 || over) return;
   const hit = pick(e);
   if(hit) handlePlay(hit.r, hit.c);
+}
+
+function onPointerDown(e){
+  if(e.button===2 || e.pointerType==='mouse' && e.button!==0) { if(e.pointerType==='mouse') return; }
+  if(e.pointerType==='touch' || e.pointerType==='pen'){
+    if(over) return;
+    const hit = pick(e);
+    if(hit) handlePlay(hit.r, hit.c);
+    return;
+  }
+  // mouse pointer: let mousedown handle it to avoid double play
 }
 
 function onMove(e){
@@ -865,6 +924,8 @@ function applyMove(r,c,color,res){
   caps[color] += res.captured.length;
   for(const [cr,cc] of res.captured) removeStoneMesh(cr,cc);
   addStoneMesh(r,c,color);
+  lastMove={r,c};
+  setLastMoveMarker(r,c,color);
   const libsAfter = groupInfo(board,r,c).libs.size;
   turn = color===1?2:1;
   syncUI();
@@ -1078,7 +1139,7 @@ function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
   }
 }
 
-function computerMove(){
+function computerMoveCore(){
   if(over || turn!==2) return;
   const candidates = genMoves(board,2,ko, 18);
   if(candidates.length===0){ doPass(true); return; }
@@ -1294,6 +1355,19 @@ function startAutoDemo(){
   ];
   seq.forEach(s=>setTimeout(()=>{ if(demoRunning) s.fn(); }, s.ms));
 }
+function computerMove(){
+  try{ computerMoveCore(); }
+  catch(err){
+    console.error('computerMove error',err);
+    // fallback: simple legal move so game never gets stuck
+    for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+      const res=tryMove(board,r,c,2,ko);
+      if(res){ applyMove(r,c,2,res); return; }
+    }
+    doPass(true);
+  }
+}
+
 document.getElementById('btnMusic').onclick=()=>{
   musicOn=!musicOn;
   document.getElementById('btnMusic').textContent = musicOn ? '音樂：開' : '音樂：關';
