@@ -1005,12 +1005,18 @@ function tacticalScoreForMove(b, r,c,color,res){
   return bonus;
 }
 
+let AI_NODES = 0;
+let AI_KILLERS = [];
+
+function groupLibertyCount(b,r,c){ return groupInfo(b,r,c).libs.size; }
+
 function evalBoard(b){
   // positive = good for computer (2)
   const sc = scoreBoard(b);
-  let s = (sc.a - sc.p) * 22;
-  // liberties / atari pressure
+  let s = (sc.a - sc.p) * 26;
+
   const seen = new Set();
+  let myStrong=0, oppStrong=0;
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
     const v=b[r][c]; if(!v) continue;
     const k=r+','+c; if(seen.has(k)) continue;
@@ -1019,19 +1025,39 @@ function evalBoard(b){
     const libs=g.libs.size;
     const sz=g.stones.length;
     if(v===2){
-      if(libs===1) s -= sz*45;
-      else if(libs===2) s -= sz*14;
+      if(libs===1) s -= sz*60;
+      else if(libs===2) s -= sz*18;
       else if(libs===3) s += sz*2;
-      else s += sz*5 + Math.min(libs,6)*2;
-      // eye space bonus small
-      if(libs>=2) s += 1;
+      else s += sz*6 + Math.min(libs,6)*2.5;
+      if(libs>=2) myStrong += sz;
     } else {
-      if(libs===1) s += sz*45;
-      else if(libs===2) s += sz*14;
+      if(libs===1) s += sz*60;
+      else if(libs===2) s += sz*18;
       else if(libs===3) s -= sz*2;
-      else s -= sz*5 + Math.min(libs,6)*2;
+      else s -= sz*6 + Math.min(libs,6)*2.5;
+      if(libs>=2) oppStrong += sz;
     }
   }
+  // strong-group balance
+  s += (myStrong - oppStrong) * 0.5;
+
+  // influence/territory: flood from each stone, weighted by distance
+  const field = Array.from({length:SIZE},()=>new Array(SIZE).fill(0));
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v=b[r][c]; if(!v) continue;
+    const g=groupInfo(b,r,c);
+    const power = Math.min(g.stones.length,6) * (g.libs.size>=2?1:0.4);
+    for(let dr=-3;dr<=3;dr++) for(let dc=-3;dc<=3;dc++){
+      const rr=r+dr, cc=c+dc;
+      if(rr<0||rr>=SIZE||cc<0||cc>=SIZE) continue;
+      const d=Math.abs(dr)+Math.abs(dc);
+      if(d<=3) field[rr][cc] += (v===2?1:-1) * power * (3.2-d)*0.5;
+    }
+  }
+  let terr=0;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(b[r][c]===0) terr += field[r][c];
+  s += terr * 2.5;
+
   // center influence
   const center=(SIZE-1)/2;
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
@@ -1049,39 +1075,39 @@ function genMoves(b, color, koStr, limit=20){
     if(b[r][c]!==0) continue;
     const res=tryMove(b,r,c,color,koStr); if(!res) continue;
     let pri = 0;
-    pri += res.captured.length*140;
+    pri += res.captured.length*160;
     const libs = groupInfo(res.board,r,c).libs.size;
-    if(libs===1 && res.captured.length===0) pri -= 140;
-    else if(libs===2 && res.captured.length===0) pri -= 25;
+    if(libs===1 && res.captured.length===0) pri -= 160;
+    else if(libs===2 && res.captured.length===0) pri -= 30;
     else pri += Math.min(libs,5)*3;
 
-    // tactical local
     for(const [dr,dc] of DIRS){
       const nr=r+dr,nc=c+dc; if(!inB(nr,nc)) continue;
       const v=b[nr][nc];
       if(v===0) continue;
       const g=groupInfo(b,nr,nc);
       if(v===opp){
-        if(g.libs.size===1) pri += g.stones.length*55;
-        else if(g.libs.size===2) pri += g.stones.length*14;
-        else if(g.libs.size===3) pri += g.stones.length*3;
+        if(g.libs.size===1) pri += g.stones.length*70;
+        else if(g.libs.size===2) pri += g.stones.length*18;
+        else if(g.libs.size===3) pri += g.stones.length*4;
       } else {
-        if(g.libs.size===1) pri += g.stones.length*65; // save
-        else if(g.libs.size===2) pri += g.stones.length*10;
+        if(g.libs.size===1) pri += g.stones.length*80;
+        else if(g.libs.size===2) pri += g.stones.length*12;
       }
     }
 
-    // avoid eye fill
-    if(isEyeLike(b,r,c,color) && res.captured.length===0) pri -= 220;
+    if(isEyeLike(b,r,c,color) && res.captured.length===0) pri -= 260;
 
-    // opening bias
     const dist=Math.abs(r-center)+Math.abs(c-center);
     pri -= dist*0.08;
-    if(moves<10){
+    if(moves<12){
       const good = (r>=2 && r<=SIZE-3 && c>=2 && c<=SIZE-3);
-      if(good) pri += 4;
-      if((r===2||r===SIZE-3||r===center) && (c===2||c===SIZE-3||c===center)) pri += 3;
+      if(good) pri += 5;
+      if((r===2||r===SIZE-3||r===center) && (c===2||c===SIZE-3||c===center)) pri += 4;
     }
+    // killer heuristic
+    const kk = r+','+c;
+    if(AI_KILLERS.indexOf(kk)>=0) pri += 40;
 
     pri += tacticalScoreForMove(b,r,c,color,res);
     movesList.push({r,c,res,pri});
@@ -1092,48 +1118,47 @@ function genMoves(b, color, koStr, limit=20){
 }
 
 function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
-  if(depth===0 || passCount>=2){
-    return evalBoard(b);
-  }
-  const limit = depth >= 4 ? 14 : (depth===3 ? 12 : (depth===2 ? 10 : 8));
-  const list = genMoves(b,color,koStr,limit);
+  AI_NODES++;
+  if(AI_NODES > 5000) return evalBoard(b);
+  if(depth===0 || passCount>=2) return evalBoard(b);
 
+  const limit = depth >= 4 ? 9 : (depth===3 ? 7 : (depth===2 ? 6 : 5));
+  const list = genMoves(b,color,koStr,limit);
   if(list.length===0){
     if(passCount>=1) return evalBoard(b);
     return searchBestMove(b, color===1?2:1, koStr, depth-1, alpha, beta, passCount+1);
   }
 
-  if(color===2){ // maximize
+  if(color===2){
     let bestVal = -Infinity;
     for(const m of list){
-      let nextDepth = depth-1;
-      // extend search on captures/atari
-      if((m.res.captured.length>0 || m.pri>80) && depth===1) nextDepth = 1;
-      const val = searchBestMove(m.res.board, 1, ser(b), nextDepth, alpha, beta, 0);
-      let v = val + m.res.captured.length*2;
+      let nd = depth-1;
+      if((m.res.captured.length>0 || m.pri>90) && depth===1) nd = 1; // tactical extension
+      const val = searchBestMove(m.res.board, 1, ser(b), nd, alpha, beta, 0);
+      const v = val + m.res.captured.length*3;
       if(v>bestVal) bestVal=v;
       if(v>alpha) alpha=v;
-      if(beta<=alpha) break;
+      if(beta<=alpha){ AI_KILLERS.unshift(m.r+','+m.c); if(AI_KILLERS.length>8) AI_KILLERS.pop(); break; }
     }
-    if(bestVal < -250 && passCount===0){
-      const passVal = searchBestMove(b,1,koStr,depth-1,alpha,beta,1);
-      if(passVal>bestVal) bestVal=passVal;
+    if(bestVal < -300 && passCount===0){
+      const pv = searchBestMove(b,1,koStr,depth-1,alpha,beta,1);
+      if(pv>bestVal) bestVal=pv;
     }
     return bestVal;
-  } else { // minimize
+  } else {
     let bestVal = Infinity;
     for(const m of list){
-      let nextDepth = depth-1;
-      if((m.res.captured.length>0 || m.pri>80) && depth===1) nextDepth = 1;
-      const val = searchBestMove(m.res.board, 2, ser(b), nextDepth, alpha, beta, 0);
-      let v = val - m.res.captured.length*2;
+      let nd = depth-1;
+      if((m.res.captured.length>0 || m.pri>90) && depth===1) nd = 1;
+      const val = searchBestMove(m.res.board, 2, ser(b), nd, alpha, beta, 0);
+      const v = val - m.res.captured.length*3;
       if(v<bestVal) bestVal=v;
       if(v<beta) beta=v;
-      if(beta<=alpha) break;
+      if(beta<=alpha){ AI_KILLERS.unshift(m.r+','+m.c); if(AI_KILLERS.length>8) AI_KILLERS.pop(); break; }
     }
-    if(bestVal > 250 && passCount===0){
-      const passVal = searchBestMove(b,2,koStr,depth-1,alpha,beta,1);
-      if(passVal<bestVal) bestVal=passVal;
+    if(bestVal > 300 && passCount===0){
+      const pv = searchBestMove(b,2,koStr,depth-1,alpha,beta,1);
+      if(pv<bestVal) bestVal=pv;
     }
     return bestVal;
   }
@@ -1141,13 +1166,14 @@ function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
 
 function computerMoveCore(){
   if(over || turn!==2) return;
-  const candidates = genMoves(board,2,ko, 18);
+  AI_NODES = 0; AI_KILLERS = [];
+  const candidates = genMoves(board,2,ko, 20);
   if(candidates.length===0){ doPass(true); return; }
 
   let best=null;
   let bestScore=-Infinity;
   // depth 4 on 9x9 for speed+strength
-  const depth = SIZE <= 9 ? 4 : (SIZE<=11 ? 3 : 2);
+  const depth = SIZE <= 9 ? 5 : (SIZE<=11 ? 4 : 2);
   for(let i=0;i<candidates.length;i++){
     const cand = candidates[i];
     let s = searchBestMove(cand.res.board, 1, ser(board), depth-1, -Infinity, Infinity, 0);
