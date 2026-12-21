@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>1142923-FinalTerm v3 | 棉花糖棋盤（黑色星空版）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html, body{
+    min-height:100%;
+    overflow:hidden;font-family:"Trebuchet MS","Microsoft JhengHei",sans-serif;
+    background:#050814 !important;
+    background-image: radial-gradient(ellipse at 50% 20%, #1a1f3a 0%, #0a0d1a 45%, #03040a 100%) !important;
+    color:#111111;
+  }
+  #clouds{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .cloud{position:absolute;width:320px;height:120px;filter:blur(1px)}
+  .cloud span{position:absolute;background:#fff;border-radius:70px;opacity:.94}
+  .c1{top:8%;left:6%}.c2{top:18%;right:8%;transform:scale(.9)}.c3{bottom:18%;left:18%;transform:scale(.85)}
+  .c1 .a,.c2 .a,.c3 .a{left:20px;top:40px;width:140px;height:68px}
+  .c1 .b,.c2 .b,.c3 .b{left:85px;top:18px;width:120px;height:90px}
+  .c1 .d,.c2 .d,.c3 .d{left:160px;top:42px;width:130px;height:64px}
+  #app{position:fixed;inset:0;z-index:1}
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:5}
+  .top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .card{
+    pointer-events:auto;background:rgba(255,255,255,.72);border:1px solid rgba(255,170,205,.55);
+    box-shadow:0 10px 30px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9);
+    backdrop-filter: blur(8px);border-radius:24px;padding:14px 18px;
+  }
+  h1{font-size:28px;color:#111111;letter-spacing:1px;text-shadow:0 2px 10px rgba(255,255,255,.9)}
+  .sub{font-size:13px;color:#222;margin-top:4px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button,select{pointer-events:auto;border:none;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer}
+  button{background:linear-gradient(180deg,#ffbfdc,#ff93c3);color:#fff;box-shadow:0 6px 14px rgba(255,120,170,.25)}
+  button:hover{transform:translateY(-1px)}
+  button.alt{background:rgba(255,255,255,.75);color:#111;border:1px solid rgba(170,190,255,.35)}
+  select{background:#fff;color:#111;border:1px solid rgba(170,190,255,.35)}
+  .side{position:absolute;left:16px;bottom:16px;width:min(320px,calc(100vw - 32px))}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e7d2df;font-size:14px}
+  .stat:last-child{border-bottom:none}
+  .hint{position:absolute;right:16px;bottom:16px;max-width:320px;font-size:13px;line-height:1.7}
+  #toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:rgba(255,244,249,.95);color:#111111;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,170,205,.55);box-shadow:0 8px 20px rgba(120,170,210,.18);opacity:0;transition:opacity .2s;pointer-events:none;font-weight:700;z-index:20}
+  #toast.show{opacity:1}
+  #reward{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:30;background:rgba(0,0,0,.45);backdrop-filter:blur(4px)}
+  #reward .box{background:linear-gradient(180deg,#fff7fb,#ffeaf3);border:2px solid #ffbfdc;border-radius:32px;padding:28px 28px 24px;text-align:center;width:min(420px,90vw);box-shadow:0 20px 50px rgba(0,0,0,.25);color:#111}
+  .marshmallow{width:180px;height:120px;margin:10px auto 8px;position:relative}
+  .m1,.m2,.m3{position:absolute;border-radius:28px;background:linear-gradient(180deg,#fff,#ffd7ea);border:3px solid #ffc4da;box-shadow:inset 0 -8px 0 rgba(255,170,205,.35)}
+  .m1{width:120px;height:70px;left:30px;top:30px;transform:rotate(-8deg)}
+  .m2{width:110px;height:68px;left:10px;top:48px;transform:rotate(10deg);background:linear-gradient(180deg,#fff,#ffeaf2)}
+  .m3{width:110px;height:68px;left:68px;top:48px;transform:rotate(-14deg);background:linear-gradient(180deg,#fff,#ffd4e8)}
+  .spark{position:absolute;color:#ff9fc8;font-size:22px}
+  .s1{left:12px;top:6px}.s2{right:10px;top:10px}.s3{left:80px;top:0}
+  #reward h2{font-size:34px;color:#111111;margin-bottom:6px}
+  #reward p{color:#111;line-height:1.7;margin-bottom:14px}
+
+  #home{
+    position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%, rgba(40,30,70,.55), rgba(3,4,10,.72));
+    backdrop-filter: blur(6px);
+  }
+  .home-card{color:#111111;
+    width:min(760px,92vw); padding:34px 28px; border-radius:36px; text-align:center;
+    background:rgba(255,255,255,.72);
+    border:1px solid rgba(255,190,225,.35);
+    box-shadow:0 20px 60px rgba(0,0,0,.45), 0 0 80px rgba(255,140,200,.12);
+    position:relative; overflow:hidden;
+  }
+  .home-card::before{
+    content:""; position:absolute; inset:-40%; background:conic-gradient(from 0deg, rgba(255,140,200,.0), rgba(255,140,200,.18), rgba(140,200,255,.12), rgba(255,140,200,.0));
+    animation:spin 10s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .home-inner{position:relative;z-index:2}
+  .home-badge{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(255,190,225,.35);color:#111111;font-size:12px;letter-spacing:2px}
+  .home-title{margin-top:14px;font-size:54px;line-height:1.05;color:#111111;text-shadow:0 2px 10px rgba(255,255,255,.35)}
+  .home-title span{display:block;color:#d84f8f}
+  .home-sub{margin-top:14px;color:#111;font-size:15px;line-height:1.8}
+  .home-orbs{display:flex;justify-content:center;gap:18px;margin:22px 0 10px}
+  .orb{width:74px;height:74px;border-radius:50%;position:relative;box-shadow:inset -10px -14px 20px rgba(0,0,0,.18), 0 10px 24px rgba(0,0,0,.25)}
+  .orb.green{background:radial-gradient(circle at 30% 30%, #d8ffe8, #8ee8b6 45%, #49b57a 100%)}
+  .orb.orange{background:radial-gradient(circle at 30% 30%, #fff0db, #ffc89a 45%, #f09a55 100%)}
+  .orb.pink{background:radial-gradient(circle at 30% 30%, #fff0f7, #ffb8d8 45%, #ff7eb5 100%)}
+  .orb::after{content:"";position:absolute;left:14px;top:12px;width:18px;height:12px;background:rgba(255,255,255,.7);border-radius:50%;transform:rotate(-20deg)}
+  .home-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+  .home-note{margin-top:16px;font-size:12px;color:#111}
+  .floaty{position:absolute;font-size:22px;opacity:.8;animation:floaty 4s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+</style>
+</head>
+<body>
+<canvas id="stars" style="position:fixed;inset:0;z-index:0;pointer-events:none;"></canvas>
+<div id="app"></div>
+<div id="ui">
+  <div class="top">
+    <div class="card">
+      <h1>🌌 九入圍棋</h1>
+      <div class="sub">9 路圍棋｜黑色星空 3D 棋盤</div>
+    </div>
+    <div class="card row">
+      <button id="btnHome">回首頁</button>
+      <button id="btnNew">重新開始</button>
+      <button id="btnPass" class="alt">虛手</button>
+      <button id="btnResign" class="alt">認輸</button>
+      <button id="btnMusic" class="alt">音樂：開</button>
+      <button id="btnBonus" class="alt">加分項講解</button>
+    </div>
+  </div>
+
+  <div class="card side">
+    <div class="stat"><span>現在輪到</span><strong id="turnText">你（深綠玻璃）</strong></div>
+    <div class="stat"><span>你的提子</span><strong id="capP">0</strong></div>
+    <div class="stat"><span>電腦提子</span><strong id="capA">0</strong></div>
+    <div class="stat"><span>手數</span><strong id="moves">0</strong></div>
+    <div style="margin-top:12px;border-top:1px dashed rgba(0,0,0,.2);padding-top:10px;">
+      <div style="font-size:12px;font-weight:800;margin-bottom:8px;color:#111;">講解模式（錄影用）</div>
+      <div id="explainBox" style="background:#fff7fb;border:2px solid #ffbfdc;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.7;color:#111;min-height:64px;margin-bottom:10px;">會在這裡講解：為什麼可以/不可以下在這裡。</div>
+    </div>
+    <div style="margin-top:12px;border-top:1px dashed rgba(0,0,0,.2);padding-top:10px;">
+      <div style="font-size:12px;font-weight:800;margin-bottom:8px;color:#111;">像素小人評審：蘇阿琳</div>
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <div id="pixelJudge" style="width:56px;height:72px;flex:0 0 56px;position:relative;">
+          <div style="position:absolute;left:14px;top:0;width:28px;height:20px;background:#ffd7b3;border:3px solid #111;"></div>
+          <div style="position:absolute;left:18px;top:6px;width:4px;height:4px;background:#111;"></div>
+          <div style="position:absolute;left:30px;top:6px;width:4px;height:4px;background:#111;"></div>
+          <div style="position:absolute;left:22px;top:13px;width:8px;height:3px;background:#111;"></div>
+          <div style="position:absolute;left:10px;top:20px;width:36px;height:24px;background:#ff8fbe;border:3px solid #111;"></div>
+          <div style="position:absolute;left:14px;top:44px;width:10px;height:18px;background:#6b7cff;border:3px solid #111;"></div>
+          <div style="position:absolute;left:28px;top:44px;width:10px;height:18px;background:#6b7cff;border:3px solid #111;"></div>
+        </div>
+        <div id="judgeBubble" style="flex:1;background:#fff;border:2px solid #111;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.6;color:#111;min-height:56px;">
+          我是蘇阿琳，等你下第一手！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hint">
+    <strong style="color:#ffd7f0">操作方式</strong><br>
+    左鍵點棋盤落子。<br>
+    右鍵拖曳：旋轉棋盤。<br>
+    滾輪：放大 / 縮小。<br>
+    贏了就可以拿到棉花糖 🍬
+  </div>
+</div>
+<div id="home">
+  <div class="home-card" style="max-width:860px;">
+    <div class="floaty" style="left:6%;top:10%">✦</div>
+    <div class="floaty" style="right:8%;top:14%;animation-delay:.6s">✧</div>
+    <div class="floaty" style="left:10%;bottom:10%;animation-delay:1.2s">★</div>
+    <div class="floaty" style="right:12%;bottom:10%;animation-delay:1.8s">✦</div>
+    <div class="home-inner">
+      <div class="home-badge">MARSHMALLOW GO 3D · HARDEST MODE</div>
+      <div class="home-title" style="font-size:48px;">九入<span>圍棋</span></div>
+      <div class="home-sub"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px;text-align:left;">
+        <div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,190,225,.2);border-radius:18px;padding:16px;">
+          <div style="font-weight:800;color:#111111;margin-bottom:10px;">對局設定</div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
+            <label style="min-width:72px;color:#111;font-size:13px;">棋盤大小</label>
+            <select id="homeSize" style="flex:1;">
+              <option value="9" selected>9 x 9</option>
+              <option value="13">13 x 13</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
+            <label style="min-width:72px;color:#111;font-size:13px;">你的球色</label>
+            <select id="homePlayerColor" style="flex:1;">
+              <option value="green" selected>深綠玻璃球</option>
+              <option value="orange">深橘玻璃球</option>
+              <option value="blue">深藍玻璃球</option>
+              <option value="pink">深粉玻璃球</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label style="min-width:72px;color:#111;font-size:13px;">電腦球色</label>
+            <select id="homeComputerColor" style="flex:1;">
+              <option value="orange" selected>深橘玻璃球</option>
+              <option value="green">深綠玻璃球</option>
+              <option value="blue">深藍玻璃球</option>
+              <option value="pink">深粉玻璃球</option>
+            </select>
+          </div>
+
+          <div id="colorWarn" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:#ffe3ea;border:1px solid #ff8aa8;color:#b00020;font-size:13px;font-weight:800;">
+            不能選一樣的顏色！請把玩家或電腦改成不同顏色。
+          </div>
+
+        </div>
+
+        <div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,190,225,.2);border-radius:18px;padding:16px;">
+          <div style="font-weight:800;color:#111111;margin-bottom:10px;">戰績榜</div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.12);"><span>勝場</span><strong id="statWin">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.12);"><span>敗場</span><strong id="statLose">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.12);"><span>總場次</span><strong id="statTotal">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;"><span>連勝</span><strong id="statStreak">0</strong></div>
+          <button id="btnResetStats" class="alt" style="margin-top:10px;padding:8px 12px;font-size:12px;">清除戰績</button>
+        </div>
+      </div>
+
+      <div class="home-actions">
+        <button id="btnHomeStart" style="font-size:16px;padding:14px 28px;">開始遊戲</button>
+        <button id="btnHomeHow" class="alt" style="font-size:16px;padding:14px 28px;">怎麼玩</button>
+      </div>
+      <div class="home-note" id="homeNote">提示：右鍵拖曳旋轉棋盤，滾輪縮放。先點開始，音樂也會一起來。</div>
+    </div>
+  </div>
+</div>
+<div id="bonusModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);align-items:center;justify-content:center;">
+  <div style="width:min(760px,94vw);max-height:86vh;overflow:auto;background:#fff7fb;border:2px solid #ffbfdc;border-radius:24px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35);color:#111;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="font-size:28px;color:#d84f8f;">加分項講解</h2>
+      <button id="btnCloseBonus" class="alt" style="padding:8px 14px;">關閉</button>
+    </div>
+    <div style="font-size:14px;line-height:1.9;color:#111;">
+      <b>1. 3D 棋盤與視角操作：</b>使用 Three.js 建立 3D 棋盤，可右鍵拖曳旋轉、滾輪縮放。<br>
+      <b>2. 星空背景 + 粉色粒子特效：</b>黑色星空背景、星星閃爍，棋盤下方有粉色漂浮粒子。<br>
+      <b>3. 棋子/棋盤材質：</b>玻璃球棋子（可選顏色）、粉紅漸層棋盤、黑色格線，棋子落在交叉點。<br>
+      <b>4. 背景音樂與音效：</b>可開關 BGM，落子時有音效（含吃子音效）。<br>
+      <b>5. 首頁設定與流程：</b>首頁可選棋盤大小、玩家/電腦球色（禁止同色）、有記分板/戰績。<br>
+      <b>6. AI 對戰（電腦）：</b>電腦使用 alpha-beta 搜尋與戰術評估（吃子、叫吃、救子、避自殺/填眼、地盤判斷）。<br>
+      <b>7. 規則完整性：</b>支援合法落子判斷、提子、禁著點/自殺判斷、劫(Ko)簡易判斷、虛手、雙虛手結算。<br>
+      <b>8. 講解/回饋系統：</b>蘇阿琳評審會即時點評；講解模式會說明「為什麼可以/不可以下這裡」。<br>
+      <b>9. 結局與互動：</b>勝利獎勵、失敗/認輸懲罰（榴槤棉花糖）、再來一局/回首頁。<br>
+      <b>10. 易用性：</b>提示訊息、虛手公告、顏色衝突提醒、響應式畫面。
+    </div>
+  </div>
+</div>
+<div id="howModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);align-items:center;justify-content:center;">
+  <div style="width:min(620px,92vw);background:#fff7fb;border:2px solid #ffbfdc;border-radius:24px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35);color:#111;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="font-size:28px;color:#d84f8f;">怎麼玩</h2>
+      <button id="btnCloseHow" class="alt" style="padding:8px 14px;">關閉</button>
+    </div>
+    <div style="font-size:14px;line-height:1.9;color:#111;">
+      1. 你和電腦輪流在棋盤<strong>交叉點</strong>落子（你先手）。<br>
+      2. 棋子上下左右相鄰的空位叫「氣」，沒氣的棋會被提走。<br>
+      3. 不能下會讓自己立刻沒氣的位置（除非能提子）。<br>
+      4. 按「虛手」可跳過；連續兩次虛手就結算。<br>
+      5. 結算時地盤大的贏。<br>
+      6. 操作：左鍵落子、右鍵拖曳旋轉、滾輪縮放。<br>
+      7. 輸了的懲罰：吃榴槤口味一朵棉花糖。
+    </div>
+  </div>
+</div>
+<div id="demoCaption" style="display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:25;max-width:min(920px,92vw);padding:14px 18px;border-radius:14px;background:rgba(0,0,0,.6);color:#fff;font-size:18px;font-weight:700;line-height:1.6;text-align:center;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35);"></div>
+<div id="toast"></div>
+<div id="reward">
+  <div class="box">
+    <div class="marshmallow">
+      <div class="spark s1">✦</div><div class="spark s2">✧</div><div class="spark s3">♡</div>
+      <div class="m2"></div><div class="m3"></div><div class="m1"></div>
+    </div>
+    <h2 id="rewardTitle">你贏了！</h2>
+    <p id="rewardText">送你一大包軟呼呼棉花糖！</p>
+    <button id="btnAgain">再玩一局拿更多</button>
+  </div>
+</div>
+<audio id="bgm" loop preload="auto" src="jazz-bgm.wav"></audio>
+
+<script>
+/* ---------- basic game state ---------- */
+let SIZE = 9;
+let board = Array.from({length:SIZE},()=>Array(SIZE).fill(0));
+let turn = 1; // 1 player green, 2 computer orange
+let caps = {1:0,2:0};
+let passes = 0;
+let moves = 0;
+let ko = '';
+let over = false;
+let musicOn = true;
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+let playerColorKey = 'green';
+let computerColorKey = 'orange';
+const COLOR_MAP = {
+  green:  {name:'深綠玻璃', base:0x157a4d, emissive:0x0a4f31},
+  orange: {name:'深橘玻璃', base:0xc45412, emissive:0x8a360c},
+  blue:   {name:'深藍玻璃', base:0x1f5fb8, emissive:0x153f80},
+  pink:   {name:'深粉玻璃', base:0xc4477d, emissive:0x8f2f58},
+};
+
+function loadStats(){
+  try { return JSON.parse(localStorage.getItem('marshmallow_go_stats')||'{}'); } catch(e){ return {}; }
+}
+function saveStats(s){ localStorage.setItem('marshmallow_go_stats', JSON.stringify(s)); }
+function getStats(){
+  const s = loadStats();
+  return { wins:s.wins||0, losses:s.losses||0, total:s.total||0, streak:s.streak||0 };
+}
+function renderStats(){
+  const s=getStats();
+  const w=document.getElementById('statWin'); if(w) w.textContent=s.wins;
+  const l=document.getElementById('statLose'); if(l) l.textContent=s.losses;
+  const tt=document.getElementById('statTotal'); if(tt) tt.textContent=s.total;
+  const st=document.getElementById('statStreak'); if(st) st.textContent=s.streak;
+}
+function recordResult(win){
+  const s=getStats();
+  s.total++; if(win){ s.wins++; s.streak=(s.streak||0)+1; } else { s.losses++; s.streak=0; }
+  saveStats(s); renderStats();
+}
+
+function inB(r,c){ return r>=0 && r<SIZE && c>=0 && c<SIZE; }
+function clone(b){ return b.map(row=>row.slice()); }
+function ser(b){ return b.map(r=>r.join('')).join('|'); }
+
+function groupInfo(b,r,c){
+  const color=b[r][c]; if(!color) return {stones:[],libs:new Set()};
+  const st=[[r,c]], seen=new Set([r+','+c]), stones=[], libs=new Set();
+  while(st.length){
+    const [cr,cc]=st.pop(); stones.push([cr,cc]);
+    for(const [dr,dc] of DIRS){
+      const nr=cr+dr,nc=cc+dc; if(!inB(nr,nc)) continue;
+      const k=nr+','+nc, v=b[nr][nc];
+      if(v===0) libs.add(k);
+      else if(v===color && !seen.has(k)){ seen.add(k); st.push([nr,nc]); }
+    }
+  }
+  return {stones,libs};
+}
+
+function tryMove(b,r,c,color,koStr){
+  if(!inB(r,c) || b[r][c]!==0) return null;
+  const n=clone(b); n[r][c]=color; const opp=color===1?2:1;
+  let captured=[];
+  for(const [dr,dc] of DIRS){
+    const nr=r+dr,nc=c+dc;
+    if(inB(nr,nc) && n[nr][nc]===opp){
+      const g=groupInfo(n,nr,nc);
+      if(g.libs.size===0) captured=captured.concat(g.stones);
+    }
+  }
+  for(const [cr,cc] of captured) n[cr][cc]=0;
+  const self=groupInfo(n,r,c);
+  if(self.libs.size===0) return null;
+  const s=ser(n); if(s===koStr) return null;
+  return {board:n,captured};
+}
+
+function scoreBoard(b){
+  let p=0,a=6.5;
+  const seen=Array.from({length:SIZE},()=>Array(SIZE).fill(false));
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(b[r][c]===1) p++;
+    else if(b[r][c]===2) a++;
+    else if(!seen[r][c]){
+      const q=[[r,c]]; seen[r][c]=true; const area=[]; const owners=new Set();
+      while(q.length){
+        const [cr,cc]=q.pop(); area.push([cr,cc]);
+        for(const [dr,dc] of DIRS){
+          const nr=cr+dr,nc=cc+dc; if(!inB(nr,nc)) continue;
+          if(b[nr][nc]===0 && !seen[nr][nc]){seen[nr][nc]=true; q.push([nr,nc]);}
+          else if(b[nr][nc]!==0) owners.add(b[nr][nc]);
+        }
+      }
+      if(owners.size===1){ if(owners.has(1)) p+=area.length; else a+=area.length; }
+    }
+  }
+  return {p,a};
+}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1400);
+}
+
+/* ---------- three.js marshmallow board ---------- */
+let scene,camera,renderer,boardGroup,raycaster,mouse;
+let gridPlanes=[], stoneMeshes={}, hoverMesh=null;
+let underParticles=null;
+let underVel=null;
+let camState = {theta:0.7, phi:0.95, radius:10};
+let dragging=false,last={x:0,y:0};
+const SPACING=0.82;
+let BOARD_HALF = (SIZE-1)*SPACING/2;
+
+function gridToWorld(r,c){ return {x:c*SPACING-BOARD_HALF, z:r*SPACING-BOARD_HALF}; }
+
+function init3D(){
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0a0d1a, 18, 40);
+
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
+  updateCamera();
+
+  renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  document.getElementById('app').appendChild(renderer.domElement);
+
+  raycaster = new THREE.Raycaster();
+  mouse = new THREE.Vector2();
+
+  const amb = new THREE.AmbientLight(0xcfd8ff, 0.9);
+  scene.add(amb);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(5,10,6);
+  scene.add(dir);
+  const pink = new THREE.PointLight(0xaab8ff, 0.5, 50);
+  pink.position.set(-6,8,4);
+  scene.add(pink);
+
+  boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+  rebuildBoard();
+
+  renderer.domElement.addEventListener('contextmenu', e=>e.preventDefault());
+  renderer.domElement.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', ()=>dragging=false);
+  renderer.domElement.addEventListener('wheel', onWheel, {passive:true});
+  window.addEventListener('resize', onResize);
+
+  animate();
+}
+
+function updateCamera(){
+  const x = camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta);
+  const y = camState.radius * Math.cos(camState.phi);
+  const z = camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta);
+  camera.position.set(x,y,z);
+  camera.lookAt(0,-0.2,0);
+  if(!camLook) camLook = new THREE.Vector3(0,-0.2,0);
+  if(!camLookTarget) camLookTarget = new THREE.Vector3(0,-0.2,0);
+  camLook.set(0,-0.2,0);
+  camLookTarget.set(0,-0.2,0);
+}
+
+function makeMarshmallowBoard(){
+  const group = new THREE.Group();
+  const baseW = BOARD_HALF*2 + 1.6;
+  const baseD = BOARD_HALF*2 + 1.6;
+  const baseH = 0.72;
+
+  // gradient texture (deep pink -> light pink), no reflective white
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0, '#ffb6d5');   // light pink
+  grad.addColorStop(1, '#e86aa8');   // pink
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,256,256);
+  const tex = new THREE.CanvasTexture(c);
+
+  const sideMat = new THREE.MeshStandardMaterial({
+    color: 0xf08ab8,
+    metalness: 0.02,
+    roughness: 0.85,
+    transparent: false
+  });
+  const topMat = new THREE.MeshStandardMaterial({
+    map: tex,
+    color: 0xffc9de,
+    metalness: 0.0,
+    roughness: 0.9,
+    transparent: false
+  });
+  const bottomMat = new THREE.MeshStandardMaterial({
+    color: 0xd86a9f,
+    metalness: 0.02,
+    roughness: 0.9,
+    transparent: false
+  });
+  const materials = [sideMat, sideMat, topMat, bottomMat, sideMat, sideMat];
+  const base = new THREE.Mesh(new THREE.BoxGeometry(baseW, baseH, baseD), materials);
+  base.position.y = -0.35;
+  group.add(base);
+
+  const topFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(baseW-0.08, 0.06, baseD-0.08),
+    new THREE.MeshStandardMaterial({color:0xffb7d6, metalness:0.0, roughness:0.9, transparent:false})
+  );
+  topFrame.position.y = 0.04;
+  group.add(topFrame);
+
+  const footGeo = new THREE.SphereGeometry(0.35, 20, 20);
+  const footMat = new THREE.MeshPhysicalMaterial({color:0xc94a84, roughness:0.4, metalness:0.06});
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{
+    const f = new THREE.Mesh(footGeo, footMat);
+    f.position.set(sx*(baseW/2-0.7), -0.72, sz*(baseD/2-0.7));
+    group.add(f);
+  });
+  return group;
+}
+
+function rebuildBoard(){
+  while(boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
+  gridPlanes=[]; stoneMeshes={}; hoverMesh=null;
+  BOARD_HALF = (SIZE-1)*SPACING/2;
+
+  boardGroup.add(makeMarshmallowBoard());
+
+  // pink particles under the board
+  const pCount = 220;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(pCount * 3);
+  underVel = new Float32Array(pCount);
+  for(let i=0;i<pCount;i++){
+    pPos[i*3] = (Math.random()-0.5) * (BOARD_HALF*2 + 3);
+    pPos[i*3+1] = -0.9 - Math.random()*3.5;
+    pPos[i*3+2] = (Math.random()-0.5) * (BOARD_HALF*2 + 3);
+    underVel[i] = 0.004 + Math.random()*0.012;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+  const pMat = new THREE.PointsMaterial({color:0xff8fc3, size:0.08, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
+  underParticles = new THREE.Points(pGeo, pMat);
+  boardGroup.add(underParticles);
+
+  const lineMat = new THREE.LineBasicMaterial({color:0x111111, transparent:false, opacity:1.0});
+  for(let i=0;i<SIZE;i++){
+    const pos=i*SPACING-BOARD_HALF;
+    const g1=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-BOARD_HALF,0.15,pos), new THREE.Vector3(BOARD_HALF,0.15,pos)]);
+    const g2=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(pos,0.15,-BOARD_HALF), new THREE.Vector3(pos,0.15,BOARD_HALF)]);
+    boardGroup.add(new THREE.Line(g1,lineMat));
+    boardGroup.add(new THREE.Line(g2,lineMat));
+  }
+
+  const hitGeo = new THREE.PlaneGeometry(SPACING*0.92, SPACING*0.92);
+  const hitMat = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.001});
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const p=gridToWorld(r,c);
+    const m=new THREE.Mesh(hitGeo,hitMat);
+    m.rotation.x=-Math.PI/2; m.position.set(p.x,0.16,p.z); m.userData={r,c};
+    boardGroup.add(m); gridPlanes.push(m);
+  }
+
+  hoverMesh = new THREE.Mesh(
+    new THREE.TorusGeometry(0.26,0.05,16,32),
+    new THREE.MeshBasicMaterial({color:0x9fe3c2, transparent:true, opacity:0.95})
+  );
+  hoverMesh.rotation.x = Math.PI/2;
+  hoverMesh.visible=false;
+  boardGroup.add(hoverMesh);
+
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r] && board[r][c]) addStoneMesh(r,c,board[r][c]);
+}
+
+function addStoneMesh(r,c,color){
+  const p=gridToWorld(r,c);
+  const geo = new THREE.SphereGeometry(0.30, 32, 32);
+  const key = color===1 ? playerColorKey : computerColorKey;
+  const cc = COLOR_MAP[key] || COLOR_MAP.green;
+  const mat = new THREE.MeshPhysicalMaterial({color:cc.base, roughness:0.1, metalness:0.08, transparent:true, opacity:0.95, clearcoat:0.6, clearcoatRoughness:0.12, emissive:cc.emissive, emissiveIntensity:0.22});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(p.x,0.42,p.z);
+  mesh.scale.y = 0.72;
+  boardGroup.add(mesh);
+  stoneMeshes[r+','+c]=mesh;
+}
+
+function removeStoneMesh(r,c){
+  const k=r+','+c; const m=stoneMeshes[k]; if(!m) return;
+  boardGroup.remove(m); delete stoneMeshes[k];
+}
+
+function rebuildStones(){
+  for(const k in stoneMeshes) boardGroup.remove(stoneMeshes[k]);
+  stoneMeshes={};
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r] && board[r][c]) addStoneMesh(r,c,board[r][c]);
+}
+
+function onDown(e){
+  if(e.button===2){ dragging=true; last={x:e.clientX,y:e.clientY}; return; }
+  if(e.button!==0 || over) return;
+  const hit = pick(e);
+  if(hit) handlePlay(hit.r, hit.c);
+}
+
+function onMove(e){
+  if(dragging){
+    const dx=e.clientX-last.x, dy=e.clientY-last.y; last={x:e.clientX,y:e.clientY};
+    camState.theta -= dx*0.008;
+    camState.phi = Math.max(0.35, Math.min(1.35, camState.phi - dy*0.008));
+    updateCamera(); return;
+  }
+  const hit = pick(e);
+  if(hit && board[hit.r] && board[hit.r][hit.c]===0 && !over){
+    const p=gridToWorld(hit.r,hit.c);
+    hoverMesh.position.set(p.x,0.18,p.z); hoverMesh.visible=true;
+  } else {
+    hoverMesh.visible=false;
+  }
+}
+function onWheel(e){ camState.radius = Math.max(6, Math.min(20, camState.radius + e.deltaY*0.01)); updateCamera(); }
+function onResize(){ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); }
+
+function pick(e){
+  const rect=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hits = raycaster.intersectObjects(gridPlanes);
+  return hits.length ? hits[0].object.userData : null;
+}
+
+let camLook = null;
+let camLookTarget = null;
+function focusOnMove(r,c){
+  if(!camLookTarget) return;
+  const p = gridToWorld(r,c);
+  camLookTarget.set(p.x, 0.1, p.z);
+}
+function animate(){
+  requestAnimationFrame(animate);
+  if(hoverMesh && hoverMesh.visible){ hoverMesh.rotation.z += 0.02; }
+  if(underParticles && underVel){
+    const pos = underParticles.geometry.attributes.position.array;
+    for(let i=0;i<underVel.length;i++){
+      pos[i*3+1] -= underVel[i];
+      pos[i*3] += Math.sin(Date.now()*0.001 + i) * 0.0015;
+      if(pos[i*3+1] < -4.8){
+        pos[i*3+1] = -0.8 - Math.random()*0.6;
+        pos[i*3] = (Math.random()-0.5) * (BOARD_HALF*2 + 3);
+        pos[i*3+2] = (Math.random()-0.5) * (BOARD_HALF*2 + 3);
+      }
+    }
+    underParticles.geometry.attributes.position.needsUpdate = true;
+  }
+  if(camLook && camLookTarget){
+    camLook.lerp(camLookTarget, 0.08);
+    camera.lookAt(camLook);
+  }
+  renderer.render(scene,camera);
+}
+
+/* ---------- gameplay ---------- */
+function syncUI(){
+  const pName = COLOR_MAP[playerColorKey]?.name || '你';
+  const aName = COLOR_MAP[computerColorKey]?.name || '電腦';
+  document.getElementById('turnText').textContent = over ? '結束' : (turn===1 ? `你（${pName}）` : `電腦（${aName}）`);
+  document.getElementById('capP').textContent = caps[1];
+  document.getElementById('capA').textContent = caps[2];
+  document.getElementById('moves').textContent = moves;
+}
+
+function startGame(){
+  const homeSize = document.getElementById('homeSize');
+  SIZE = parseInt(homeSize ? homeSize.value : (document.getElementById('sizeSel') ? document.getElementById('sizeSel').value : '9'), 10);
+  board = Array.from({length:SIZE},()=>Array(SIZE).fill(0));
+  turn=1; caps={1:0,2:0}; passes=0; moves=0; ko=''; over=false;
+  document.getElementById('reward').style.display='none';
+  rebuildBoard();
+  camState.radius = 7 + SIZE*0.5; camState.theta=0.7; camState.phi=0.95; updateCamera();
+  syncUI();
+  toast('開始吧！下贏就有棉花糖');
+}
+
+function explainWhyCannot(r,c){
+  if(!inB(r,c)) return '這個位置不在棋盤內。';
+  if(board[r][c]!==0) return '這裡已經有棋子了，不能重複落子。';
+  const res = tryMove(board,r,c,1,ko);
+  if(res) return '';
+  // check ko
+  const b2 = cloneBoard(board);
+  b2[r][c]=1;
+  const opp=2;
+  let capsN=0;
+  for(const [dr,dc] of DIRS){
+    const nr=r+dr,nc=c+dc;
+    if(inB(nr,nc) && b2[nr][nc]===opp){
+      const g=groupInfo(b2,nr,nc);
+      if(g.libs.size===0){ capsN += g.stones.length; }
+    }
+  }
+  if(capsN===0){
+    const my = groupInfo(b2,r,c);
+    if(my.libs.size===0) return '這裡不能下：會讓自己這顆（這塊）立刻沒氣（自殺手），而且也沒有吃到對方。';
+  }
+  const b3 = cloneBoard(board);
+  b3[r][c]=1;
+  // simulate capture for ko check
+  let any=false;
+  for(const [dr,dc] of DIRS){
+    const nr=r+dr,nc=c+dc;
+    if(inB(nr,nc) && b3[nr][nc]===opp){
+      const g=groupInfo(b3,nr,nc);
+      if(g.libs.size===0){ any=true; for(const [sr,sc2] of g.stones) b3[sr][sc2]=0; }
+    }
+  }
+  if(ko && ser(b3)===ko) return '這裡不能下：會形成「劫」（Ko），也就是立刻把局面重複回上一手，規則不允許。';
+  return '這裡不能下：不符合圍棋落子規則（可能是沒氣或劫）。';
+}
+
+function explainWhyCan(r,c,res){
+  const libs = groupInfo(res.board,r,c).libs.size;
+  const capsN = res.captured.length;
+  const parts = [];
+  parts.push(`可以下在 (${r+1},${c+1})：這是空的交叉點。`);
+  if(capsN>0) parts.push(`這手可以吃掉對方 ${capsN} 顆，讓自己有氣。`);
+  if(libs>=2) parts.push(`落子後這塊有 ${libs} 口氣，算安全。`);
+  else if(libs===1) parts.push(`落子後只剩 ${libs} 口氣，要小心被叫吃。`);
+  if(capsN===0 && libs>1) parts.push('沒有違反自殺規則，也沒有形成劫。');
+  return parts.join('');
+}
+
+function setExplain(text){
+  const box=document.getElementById('explainBox');
+  if(box) box.textContent=text;
+}
+
+function handlePlay(r,c){
+  if(turn!==1 || over) return;
+  const res = tryMove(board,r,c,1,ko);
+  if(!res){
+    const reason = explainWhyCannot(r,c);
+    toast('這裡不能下喔');
+    setExplain('【不能下】' + reason);
+    return;
+  }
+  const reason = explainWhyCan(r,c,res);
+  setExplain('【可以下】' + reason);
+  applyMove(r,c,1,res);
+  if(!over) setTimeout(computerMove, 320);
+}
+
+const JUDGE_LINES = [
+  '這手不錯，有在算。',            // 0 好
+  '漂亮，這步很有威脅。',          // 1 好
+  '穩！這手很扎實。',              // 2 好
+  '吃子漂亮，蘇阿琳點頭。',        // 3 吃子
+  '救回來了，不錯。',              // 4 防守
+  '普通的一手，太簡單了，再想想。', // 5 普通
+  '這手有點怪，位置不太好。',      // 6 不好
+  '下得不好，這步太浪費了。',      // 7 不好
+  '危險！這手送子風險很大。',      // 8 壞
+  '你虛手了，局面要看清楚喔。'     // 9 虛手
+];
+
+function judgeMove(color, res, wasPass=false, libsAfter=0){
+  const bubble = document.getElementById('judgeBubble');
+  if(!bubble) return;
+  const who = color===1 ? '蘇阿琳評你：' : '蘇阿琳評電腦：';
+  if(wasPass){
+    bubble.textContent = who + JUDGE_LINES[9];
+    return;
+  }
+  const capsNow = res.captured.length;
+  let idx = 5;
+  if(capsNow >= 2) idx = 3;
+  else if(capsNow === 1) idx = 3;
+  else if(libsAfter <= 1) idx = 8;
+  else if(libsAfter === 2) idx = 6;
+  else if(libsAfter >= 4) idx = (Math.random()<0.5 ? 0 : 2);
+  else {
+    const pool = [0,2,5,6,7];
+    idx = pool[Math.floor(Math.random()*pool.length)];
+  }
+
+  // bad move detection: self-atari or gives easy capture
+  if(libsAfter === 1 && capsNow === 0) idx = 8;
+  if(libsAfter === 2 && capsNow === 0 && Math.random() < 0.5) idx = 6;
+  if(capsNow === 0 && libsAfter === 3 && Math.random() < 0.2) idx = 7;
+
+  bubble.textContent = who + JUDGE_LINES[idx];
+}
+
+let sfxCtx = null;
+let recordDest = null;
+let bgmSourceNode = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+function ensureAudioGraph(){
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return null;
+  if(!sfxCtx) sfxCtx = new Ctx();
+  if(sfxCtx.state === 'suspended') sfxCtx.resume().catch(()=>{});
+  if(!recordDest) recordDest = sfxCtx.createMediaStreamDestination();
+  // route BGM element into graph once so it can be recorded
+  const bgm = document.getElementById('bgm');
+  if(bgm && !bgmSourceNode){
+    try{
+      bgmSourceNode = sfxCtx.createMediaElementSource(bgm);
+      bgmSourceNode.connect(sfxCtx.destination);
+      bgmSourceNode.connect(recordDest);
+    }catch(e){ /* already connected or unsupported */ }
+  }
+  return sfxCtx;
+}
+function connectSfx(node){
+  try{ node.connect(sfxCtx.destination); }catch(e){}
+  try{ if(recordDest) node.connect(recordDest); }catch(e){}
+}
+function playStoneSound(captured=0){
+  try{
+    const ctx = ensureAudioGraph();
+    if(!ctx) return;
+    const now = ctx.currentTime;
+    // stone "tap"
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(720, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.35, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(gain); connectSfx(gain);
+    osc.start(now); osc.stop(now + 0.2);
+    // extra thump
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type='triangle';
+    osc2.frequency.setValueAtTime(160, now);
+    osc2.frequency.exponentialRampToValueAtTime(80, now + 0.06);
+    gain2.gain.setValueAtTime(0.0001, now);
+    gain2.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    osc2.connect(gain2); connectSfx(gain2);
+    osc2.start(now); osc2.stop(now + 0.13);
+    if(captured>0){
+      const o3=ctx.createOscillator(); const g3=ctx.createGain();
+      o3.type='square'; o3.frequency.setValueAtTime(520, now+0.05); o3.frequency.exponentialRampToValueAtTime(180, now+0.18);
+      g3.gain.setValueAtTime(0.0001, now+0.05); g3.gain.exponentialRampToValueAtTime(0.08, now+0.06); g3.gain.exponentialRampToValueAtTime(0.0001, now+0.22);
+      o3.connect(g3); connectSfx(g3); o3.start(now+0.05); o3.stop(now+0.23);
+    }
+  }catch(e){}
+}
+
+function applyMove(r,c,color,res){
+  const prev = ser(board);
+  board = res.board;
+  ko = prev;
+  passes = 0;
+  moves++;
+  caps[color] += res.captured.length;
+  for(const [cr,cc] of res.captured) removeStoneMesh(cr,cc);
+  addStoneMesh(r,c,color);
+  const libsAfter = groupInfo(board,r,c).libs.size;
+  turn = color===1?2:1;
+  syncUI();
+  playStoneSound(res.captured.length);
+  judgeMove(color, res, false, libsAfter);
+  if(res.captured.length) toast((color===1?'你':'電腦') + ' 吃掉 ' + res.captured.length + ' 顆！');
+}
+
+function cloneBoard(b){ return b.map(row=>row.slice()); }
+
+function countLibs(b,r,c){ return groupInfo(b,r,c).libs.size; }
+
+function isEyeLike(b,r,c,color){
+  if(b[r][c]!==0) return false;
+  for(const [dr,dc] of DIRS){
+    const nr=r+dr,nc=c+dc;
+    if(!inB(nr,nc)) continue;
+    if(b[nr][nc]!==color) return false;
+  }
+  // diagonal control simple
+  let diagOpp=0, diagTotal=0;
+  const diags=[[ -1,-1],[-1,1],[1,-1],[1,1]];
+  for(const [dr,dc] of diags){
+    const nr=r+dr,nc=c+dc;
+    if(!inB(nr,nc)){ diagTotal++; continue; }
+    diagTotal++;
+    if(b[nr][nc]=== (color===1?2:1)) diagOpp++;
+  }
+  if(diagOpp>=2) return false;
+  return true;
+}
+
+function tacticalScoreForMove(b, r,c,color,res){
+  // simulate simple atari followups
+  let bonus = 0;
+  const opp = color===1?2:1;
+  // if we put opponent in atari, see if we can capture next
+  for(const [dr,dc] of DIRS){
+    const nr=r+dr,nc=c+dc; if(!inB(nr,nc)) continue;
+    if(res.board[nr][nc]===opp){
+      const g=groupInfo(res.board,nr,nc);
+      if(g.libs.size===1){
+        // find liberty
+        let lr=-1,lc=-1;
+        for(const [sr,sc2] of g.stones){
+          for(const [dr2,dc2] of DIRS){
+            const nnr=sr+dr2, nnc=sc2+dc2;
+            if(inB(nnr,nnc) && res.board[nnr][nnc]===0){ lr=nnr; lc=nnc; }
+          }
+        }
+        if(lr!=-1){
+          const cap = tryMove(res.board,lr,lc,color,ser(b));
+          if(cap) bonus += g.stones.length * 18;
+          else bonus += g.stones.length * 6;
+        }
+      } else if(g.libs.size===2){
+        bonus += g.stones.length * 2;
+      }
+    }
+  }
+  // if our move itself can be captured immediately
+  const myG = groupInfo(res.board,r,c);
+  if(myG.libs.size===1 && res.captured.length===0){
+    // can opponent capture?
+    let lr=-1,lc=-1;
+    for(const [sr,sc2] of myG.stones){
+      for(const [dr2,dc2] of DIRS){
+        const nnr=sr+dr2, nnc=sc2+dc2;
+        if(inB(nnr,nnc) && res.board[nnr][nnc]===0){ lr=nnr; lc=nnc; }
+      }
+    }
+    if(lr!=-1){
+      const cap = tryMove(res.board,lr,lc,opp,ser(b));
+      if(cap) bonus -= myG.stones.length * 22;
+    }
+  }
+  return bonus;
+}
+
+function evalBoard(b){
+  // positive = good for computer (2)
+  const sc = scoreBoard(b);
+  let s = (sc.a - sc.p) * 22;
+  // liberties / atari pressure
+  const seen = new Set();
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v=b[r][c]; if(!v) continue;
+    const k=r+','+c; if(seen.has(k)) continue;
+    const g=groupInfo(b,r,c);
+    for(const [sr,sc2] of g.stones) seen.add(sr+','+sc2);
+    const libs=g.libs.size;
+    const sz=g.stones.length;
+    if(v===2){
+      if(libs===1) s -= sz*45;
+      else if(libs===2) s -= sz*14;
+      else if(libs===3) s += sz*2;
+      else s += sz*5 + Math.min(libs,6)*2;
+      // eye space bonus small
+      if(libs>=2) s += 1;
+    } else {
+      if(libs===1) s += sz*45;
+      else if(libs===2) s += sz*14;
+      else if(libs===3) s -= sz*2;
+      else s -= sz*5 + Math.min(libs,6)*2;
+    }
+  }
+  // center influence
+  const center=(SIZE-1)/2;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(b[r][c]===2) s -= (Math.abs(r-center)+Math.abs(c-center))*0.12;
+    if(b[r][c]===1) s += (Math.abs(r-center)+Math.abs(c-center))*0.12;
+  }
+  return s;
+}
+
+function genMoves(b, color, koStr, limit=20){
+  const movesList=[];
+  const center=(SIZE-1)/2;
+  const opp = color===1?2:1;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(b[r][c]!==0) continue;
+    const res=tryMove(b,r,c,color,koStr); if(!res) continue;
+    let pri = 0;
+    pri += res.captured.length*140;
+    const libs = groupInfo(res.board,r,c).libs.size;
+    if(libs===1 && res.captured.length===0) pri -= 140;
+    else if(libs===2 && res.captured.length===0) pri -= 25;
+    else pri += Math.min(libs,5)*3;
+
+    // tactical local
+    for(const [dr,dc] of DIRS){
+      const nr=r+dr,nc=c+dc; if(!inB(nr,nc)) continue;
+      const v=b[nr][nc];
+      if(v===0) continue;
+      const g=groupInfo(b,nr,nc);
+      if(v===opp){
+        if(g.libs.size===1) pri += g.stones.length*55;
+        else if(g.libs.size===2) pri += g.stones.length*14;
+        else if(g.libs.size===3) pri += g.stones.length*3;
+      } else {
+        if(g.libs.size===1) pri += g.stones.length*65; // save
+        else if(g.libs.size===2) pri += g.stones.length*10;
+      }
+    }
+
+    // avoid eye fill
+    if(isEyeLike(b,r,c,color) && res.captured.length===0) pri -= 220;
+
+    // opening bias
+    const dist=Math.abs(r-center)+Math.abs(c-center);
+    pri -= dist*0.08;
+    if(moves<10){
+      const good = (r>=2 && r<=SIZE-3 && c>=2 && c<=SIZE-3);
+      if(good) pri += 4;
+      if((r===2||r===SIZE-3||r===center) && (c===2||c===SIZE-3||c===center)) pri += 3;
+    }
+
+    pri += tacticalScoreForMove(b,r,c,color,res);
+    movesList.push({r,c,res,pri});
+  }
+  movesList.sort((a,b)=>b.pri-a.pri);
+  if(movesList.length>limit) return movesList.slice(0,limit);
+  return movesList;
+}
+
+function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
+  if(depth===0 || passCount>=2){
+    return evalBoard(b);
+  }
+  const limit = depth >= 4 ? 14 : (depth===3 ? 12 : (depth===2 ? 10 : 8));
+  const list = genMoves(b,color,koStr,limit);
+
+  if(list.length===0){
+    if(passCount>=1) return evalBoard(b);
+    return searchBestMove(b, color===1?2:1, koStr, depth-1, alpha, beta, passCount+1);
+  }
+
+  if(color===2){ // maximize
+    let bestVal = -Infinity;
+    for(const m of list){
+      let nextDepth = depth-1;
+      // extend search on captures/atari
+      if((m.res.captured.length>0 || m.pri>80) && depth===1) nextDepth = 1;
+      const val = searchBestMove(m.res.board, 1, ser(b), nextDepth, alpha, beta, 0);
+      let v = val + m.res.captured.length*2;
+      if(v>bestVal) bestVal=v;
+      if(v>alpha) alpha=v;
+      if(beta<=alpha) break;
+    }
+    if(bestVal < -250 && passCount===0){
+      const passVal = searchBestMove(b,1,koStr,depth-1,alpha,beta,1);
+      if(passVal>bestVal) bestVal=passVal;
+    }
+    return bestVal;
+  } else { // minimize
+    let bestVal = Infinity;
+    for(const m of list){
+      let nextDepth = depth-1;
+      if((m.res.captured.length>0 || m.pri>80) && depth===1) nextDepth = 1;
+      const val = searchBestMove(m.res.board, 2, ser(b), nextDepth, alpha, beta, 0);
+      let v = val - m.res.captured.length*2;
+      if(v<bestVal) bestVal=v;
+      if(v<beta) beta=v;
+      if(beta<=alpha) break;
+    }
+    if(bestVal > 250 && passCount===0){
+      const passVal = searchBestMove(b,2,koStr,depth-1,alpha,beta,1);
+      if(passVal<bestVal) bestVal=passVal;
+    }
+    return bestVal;
+  }
+}
+
+function computerMove(){
+  if(over || turn!==2) return;
+  const candidates = genMoves(board,2,ko, 18);
+  if(candidates.length===0){ doPass(true); return; }
+
+  let best=null;
+  let bestScore=-Infinity;
+  // depth 4 on 9x9 for speed+strength
+  const depth = SIZE <= 9 ? 4 : (SIZE<=11 ? 3 : 2);
+  for(let i=0;i<candidates.length;i++){
+    const cand = candidates[i];
+    let s = searchBestMove(cand.res.board, 1, ser(board), depth-1, -Infinity, Infinity, 0);
+    s += cand.pri * 0.01;
+    const libs = groupInfo(cand.res.board,cand.r,cand.c).libs.size;
+    if(libs===1 && cand.res.captured.length===0) s -= 300;
+
+    // quick local safety check (avoid immediate recapture)
+    let localDanger = 0;
+    for(const [dr,dc] of DIRS){
+      const nr=cand.r+dr, nc=cand.c+dc;
+      if(!inB(nr,nc)) continue;
+      if(cand.res.board[nr][nc]===1){
+        const g = groupInfo(cand.res.board,nr,nc);
+        if(g.libs.size===1) localDanger += g.stones.length*10;
+      }
+    }
+    // if our placed stone has 1 lib, see if opponent can capture by playing that lib
+    if(libs===1){
+      for(const [sr,sc2] of groupInfo(cand.res.board,cand.r,cand.c).stones){
+        for(const [dr,dc] of DIRS){
+          const nr=sr+dr,nc=sc2+dc;
+          if(inB(nr,nc) && cand.res.board[nr][nc]===0){
+            const rep=tryMove(cand.res.board,nr,nc,1,ser(board));
+            if(rep && rep.captured.length>0) s -= rep.captured.length*40;
+          }
+        }
+      }
+    }
+    s -= localDanger*0; // keep placeholder (localDanger already reflected)
+    if(s > bestScore){ bestScore=s; best=cand; }
+  }
+
+  if(!best) best=candidates[0];
+  const libs = groupInfo(best.res.board,best.r,best.c).libs.size;
+  const capsN = best.res.captured.length;
+  let why = `電腦下在 (${best.r+1},${best.c+1})：`;
+  if(capsN>0) why += `因為這手可以吃掉 ${capsN} 顆，直接取得優勢。`;
+  else if(libs<=1) why += `雖然這手氣很少，但在戰術上是必要的選擇。`;
+  else why += `這手保留 ${libs} 氣，同時兼顧攻防與地盤。`;
+  setExplain(why);
+  applyMove(best.r,best.c,2,best.res);
+}
+function doPass(isComputer=false){
+  if(over) return;
+  passes++; moves++;
+  const who = isComputer ? '電腦' : '你';
+  toast(who + ' 虛手（Pass）');
+  judgeMove(isComputer?2:1, {captured:[]}, true, 0);
+  if(passes>=2){ endGame(); return; }
+  turn = turn===1?2:1;
+  syncUI();
+  if(turn===2 && !isComputer) setTimeout(computerMove,300);
+}
+
+function endGame(){
+  over=true;
+  const sc=scoreBoard(board);
+  syncUI();
+  const win = sc.p > sc.a;
+  recordResult(win);
+  if(win){
+    const diff = (sc.p - sc.a).toFixed(1);
+    document.getElementById('rewardTitle').textContent = '你贏了！';
+    document.getElementById('rewardText').textContent = `你以 ${sc.p.toFixed(1)} : ${sc.a.toFixed(1)} 獲勝！送你一大包軟呼呼棉花糖（多贏 ${diff} 目）🍡`;
+    document.getElementById('reward').style.display='flex';
+  } else {
+    document.getElementById('rewardTitle').textContent = '你輸了！';
+    document.getElementById('rewardText').textContent = `電腦以 ${sc.a.toFixed(1)} : ${sc.p.toFixed(1)} 獲勝！懲罰：請你吃榴槤口味一朵棉花糖 🤢🍡`;
+    document.getElementById('reward').style.display='flex';
+  }
+}
+
+/* ---------- controls ---------- */
+function syncColorOptions(){
+  const p = document.getElementById('homePlayerColor').value;
+  const c = document.getElementById('homeComputerColor').value;
+  const warn = document.getElementById('colorWarn');
+  if(p === c){ if(warn) warn.style.display='block'; return false; }
+  if(warn) warn.style.display='none';
+  return true;
+}
+
+function enterGame(){
+  playerColorKey = document.getElementById('homePlayerColor').value || 'green';
+  computerColorKey = document.getElementById('homeComputerColor').value || 'orange';
+  if (playerColorKey === computerColorKey) {
+    const warn = document.getElementById('colorWarn');
+    if(warn) warn.style.display='block';
+    toast('兩邊不能選一樣顏色');
+    return;
+  }
+  document.getElementById('home').style.display='none';
+  startGame();
+  const bgm=document.getElementById('bgm');
+  if(musicOn){ bgm.volume=1.0; bgm.play().catch(()=>{}); }
+}
+document.getElementById('btnHomeStart').onclick=enterGame;
+document.getElementById('btnHomeHow').onclick=()=>{
+  document.getElementById('howModal').style.display='flex';
+};
+document.getElementById('btnCloseHow').onclick=()=>{
+  document.getElementById('howModal').style.display='none';
+};
+document.getElementById('howModal').addEventListener('click',(e)=>{
+  if(e.target.id==='howModal') document.getElementById('howModal').style.display='none';
+});
+
+function openBonus(){ document.getElementById('bonusModal').style.display='flex'; }
+function closeBonus(){ document.getElementById('bonusModal').style.display='none'; }
+document.getElementById('btnBonus').onclick=openBonus;
+document.getElementById('btnCloseBonus').onclick=closeBonus;
+document.getElementById('bonusModal').addEventListener('click',(e)=>{ if(e.target.id==='bonusModal') closeBonus(); });
+document.getElementById('btnHome').onclick=()=>{
+  document.getElementById('home').style.display='flex';
+  renderStats();
+};
+document.getElementById('btnNew').onclick=startGame;
+document.getElementById('btnAgain').onclick=()=>{ startGame(); };
+document.getElementById('btnPass').onclick=()=>{ if(turn===1) doPass(false); };
+document.getElementById('btnResign').onclick=()=>{
+  if(over) return;
+  over = true;
+  const sc = scoreBoard(board);
+  recordResult(false);
+  document.getElementById('rewardTitle').textContent = '你認輸了！';
+  document.getElementById('rewardText').textContent = `你選擇認輸（目前比分 ${sc.p.toFixed(1)} : ${sc.a.toFixed(1)}）。電腦獲勝！懲罰：請你吃榴槤口味一朵棉花糖 🤢🍡`;
+  document.getElementById('reward').style.display='flex';
+};
+const DEMO_CAPTIONS = [
+  {t:0,  d:8,  text:'【首頁/加分特色】九入圍棋：3D星空背景、粉紅漸層棋盤、粉色粒子、音效+背景音樂。'},
+  {t:8,  d:8,  text:'【首頁設定】可選棋盤大小、玩家/電腦球色；同色會防呆提醒。還有記分板與怎麼玩說明。'},
+  {t:16, d:8,  text:'【開始遊戲】按開始進入對局。棋子下在交叉點（不是格子內），左鍵落子、右鍵旋轉、滾輪縮放。'},
+  {t:24, d:10, text:'【規則】氣=上下左右空位。沒氣會被提走；不能下自殺手（除非能提子）。蘇阿琳會即時點評。'},
+  {t:34, d:10, text:'【示範】先搶中間增加氣與影響力。電腦用搜尋+戰術（吃子、叫吃、救子、避眼）回應。'},
+  {t:44, d:10, text:'【戰術】看到對方快沒氣就可叫吃/提子；自己被叫吃要補氣或反打，不能亂下。'},
+  {t:54, d:10, text:'【加分功能】有虛手、認輸、回首頁、重新開始、比分/提子/手數顯示，還有落子音效。'},
+  {t:64, d:10, text:'【規則】虛手=這回合不下。連續兩次虛手會結算，地盤大的贏。這裡示範虛手。'},
+  {t:74, d:10, text:'【進行中】雙方持續布局搶地盤，電腦會評估局面與安全性。'},
+  {t:84, d:8,  text:'【結束】玩家按認輸，對局結束並顯示結局畫面（輸了會有榴槤棉花糖懲罰）。'},
+  {t:92, d:8,  text:'【總結】完整流程：首頁設定→對局→規則判定→AI對戰→結算/結局。謝謝觀看。'}
+];
+let demoCaptionText = '';
+let demoRunning = false;
+function setDemoCaptionByTime(sec){
+  const c = DEMO_CAPTIONS.find(x=>sec>=x.t && sec < x.t+x.d);
+  demoCaptionText = c ? c.text : '';
+  const el = document.getElementById('demoCaption');
+  if(el){ el.textContent = demoCaptionText; el.style.display = demoCaptionText ? 'block':'none'; }
+}
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = text.split('');
+  let line=''; let lines=[];
+  for(let i=0;i<words.length;i++){
+    const test=line+words[i];
+    if(ctx.measureText(test).width > maxWidth && line){ lines.push(line); line=words[i]; }
+    else line=test;
+  }
+  if(line) lines.push(line);
+  lines.forEach((ln,idx)=>ctx.fillText(ln,x,y+idx*lineHeight));
+  return lines.length;
+}
+
+
+function startAutoDemo(){
+  demoRunning = true;
+  const t0 = Date.now();
+  const tick = ()=>{
+    if(!demoRunning) return;
+    const sec = (Date.now()-t0)/1000;
+    setDemoCaptionByTime(sec);
+    if(sec < 101) requestAnimationFrame(tick);
+  };
+  tick();
+
+  // start from homepage
+  try{ document.getElementById('home').style.display='flex'; }catch(e){}
+  const bgm=document.getElementById('bgm'); if(musicOn&&bgm){ bgm.volume=1.0; bgm.play().catch(()=>{}); }
+
+  function demoPlay(r,c){
+    if(over) return;
+    if(turn!==1){ setTimeout(()=>demoPlay(r,c), 500); return; }
+    const res = tryMove(board,r,c,1,ko);
+    if(res){ applyMove(r,c,1,res); setTimeout(()=>{ if(!over&&turn===2) computerMove(); }, 800); }
+    else { toast('示範：這裡不能下（會沒氣/違規）'); }
+  }
+
+  const seq = [
+    {ms:2000, fn:()=>{ try{ document.getElementById('homeSize').value='9'; document.getElementById('homePlayerColor').value='green'; document.getElementById('homeComputerColor').value='orange'; }catch(e){} }},
+    {ms:12000, fn:()=>{ toast('示範：按下「怎麼玩」查看規則'); try{ document.getElementById('howModal').style.display='flex'; }catch(e){} }},
+    {ms:16000, fn:()=>{ try{ document.getElementById('howModal').style.display='none'; }catch(e){} }},
+    {ms:17000, fn:()=>{ try{ enterGame(); }catch(e){ try{ document.getElementById('home').style.display='none'; startGame(); }catch(_){} } }},
+    {ms:22000, fn:()=>demoPlay(4,4)},
+    {ms:28000, fn:()=>demoPlay(3,4)},
+    {ms:34000, fn:()=>demoPlay(5,4)},
+    {ms:40000, fn:()=>demoPlay(4,3)},
+    {ms:46000, fn:()=>demoPlay(4,5)},
+    {ms:52000, fn:()=>demoPlay(2,2)},
+    {ms:58000, fn:()=>demoPlay(6,6)},
+    {ms:64000, fn:()=>demoPlay(2,6)},
+    {ms:70000, fn:()=>{ if(!over&&turn===1){ doPass(false); toast('示範：虛手（Pass）'); setTimeout(()=>{ if(!over&&turn===2) computerMove(); }, 800); } }},
+    {ms:78000, fn:()=>demoPlay(6,2)},
+    {ms:86000, fn:()=>demoPlay(1,4)},
+    {ms:93000, fn:()=>{ if(!over){ toast('示範：按下認輸，結束對局'); try{ document.getElementById('btnResign').click(); }catch(e){} } }},
+  ];
+  seq.forEach(s=>setTimeout(()=>{ if(demoRunning) s.fn(); }, s.ms));
+}
+document.getElementById('btnMusic').onclick=()=>{
+  musicOn=!musicOn;
+  document.getElementById('btnMusic').textContent = musicOn ? '音樂：開' : '音樂：關';
+  const bgm=document.getElementById('bgm');
+  if(musicOn){ bgm.volume=1.0; bgm.play().catch(()=>{}); } else bgm.pause();
+};
+const resetBtn = document.getElementById('btnResetStats');
+if(resetBtn) resetBtn.onclick=()=>{ localStorage.removeItem('marshmallow_go_stats'); renderStats(); };
+document.addEventListener('pointerdown', ()=>{
+  const bgm=document.getElementById('bgm');
+  if(musicOn){ bgm.volume=1.0; bgm.play().catch(()=>{}); }
+}, {once:true});
+
+function initStars(){
+  const c = document.getElementById('stars');
+  const ctx = c.getContext('2d');
+  let w,h,stars;
+  function resize(){
+    w=c.width=window.innerWidth; h=c.height=window.innerHeight;
+    stars = Array.from({length: Math.floor(w*h/1800)}, ()=>({
+      x:Math.random()*w, y:Math.random()*h, r:Math.random()*1.8+0.2,
+      a:Math.random(), da:(Math.random()*0.02+0.005)*(Math.random()<0.5?-1:1),
+      vx:(Math.random()-0.5)*0.15, vy:Math.random()*0.25+0.05
+    }));
+  }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const s of stars){
+      s.a += s.da;
+      if(s.a>1 || s.a<0.15) s.da *= -1;
+      s.x += s.vx; s.y += s.vy;
+      if(s.y>h+5){s.y=-5; s.x=Math.random()*w;}
+      if(s.x<-5) s.x=w+5; if(s.x>w+5) s.x=-5;
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+      ctx.fill();
+      if(s.r>1.4){
+        ctx.beginPath();
+        ctx.arc(s.x,s.y,s.r*3,0,Math.PI*2);
+        ctx.fillStyle = `rgba(180,210,255,${s.a*0.15})`;
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', resize);
+  resize(); draw();
+}
+
+document.getElementById('homePlayerColor').addEventListener('change', syncColorOptions);
+document.getElementById('homeComputerColor').addEventListener('change', syncColorOptions);
+syncColorOptions();
+renderStats();
+initStars();
+init3D();
+startGame();
+</script>
+</body>
+</html>

@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>1142923-FinalTerm | 機械餘燼：零號協議</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #1a0b14;
+    --panel: rgba(40, 12, 28, 0.88);
+    --cyan: #ff6ec7;
+    --red: #ff1f4a;
+    --amber: #ffb3d9;
+    --text: #fff0f7;
+    --muted: #d89ab8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+    background: #03060c;
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    user-select: none;
+  }
+  #bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse at 50% 15%, rgba(255, 105, 180, 0.28), transparent 45%),
+      radial-gradient(ellipse at 80% 75%, rgba(255, 30, 60, 0.18), transparent 40%),
+      radial-gradient(ellipse at 15% 65%, rgba(255, 170, 210, 0.16), transparent 45%),
+      linear-gradient(180deg, #2a0f1f 0%, #1a0914 40%, #0d050a 100%);
+  }
+  #bg-layer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(2px 2px at 12% 25%, rgba(255,182,217,0.9) 50%, transparent 51%),
+      radial-gradient(2px 2px at 72% 18%, rgba(255,90,140,0.8) 50%, transparent 51%),
+      radial-gradient(2px 2px at 85% 65%, rgba(255,182,217,0.7) 50%, transparent 51%),
+      radial-gradient(3px 3px at 25% 75%, rgba(255,40,80,0.35) 50%, transparent 51%),
+      radial-gradient(3px 3px at 60% 55%, rgba(255,150,200,0.25) 50%, transparent 51%);
+    background-size: 240px 240px, 300px 300px, 260px 260px, 340px 340px, 280px 280px;
+    opacity: 0.7;
+  }
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  .scanline {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255, 110, 199, 0.03) 0px,
+      rgba(255, 110, 199, 0.03) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+  .hud-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .pointer-auto { pointer-events: auto; }
+
+  /* Glitch Title */
+  .glitch {
+    position: relative;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-shadow: 0 0 14px rgba(0,240,255,0.65);
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    opacity: 0.7;
+  }
+  .glitch::before {
+    color: var(--cyan);
+    transform: translate(-2px, 0);
+    clip-path: inset(15% 0 60% 0);
+    animation: glitchAnim 3.2s infinite linear alternate-reverse;
+  }
+  .glitch::after {
+    color: var(--red);
+    transform: translate(2px, 0);
+    clip-path: inset(65% 0 12% 0);
+    animation: glitchAnim 2.7s infinite linear alternate-reverse;
+  }
+  @keyframes glitchAnim {
+    0% { clip-path: inset(10% 0 80% 0); }
+    20% { clip-path: inset(40% 0 35% 0); }
+    40% { clip-path: inset(75% 0 10% 0); }
+    60% { clip-path: inset(25% 0 55% 0); }
+    80% { clip-path: inset(60% 0 20% 0); }
+    100% { clip-path: inset(15% 0 70% 0); }
+  }
+
+  /* Buttons */
+  .btn {
+    background: rgba(0, 240, 255, 0.08);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: var(--text);
+    padding: 9px 16px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.18s;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+  .btn:hover {
+    background: rgba(0, 240, 255, 0.25);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+    transform: translateY(-1px);
+  }
+  .btn-primary {
+    background: linear-gradient(90deg, rgba(0,240,255,0.28), rgba(0,130,255,0.28));
+    border-color: var(--cyan);
+    font-weight: 700;
+  }
+  .btn-danger {
+    border-color: rgba(255, 46, 85, 0.65);
+    background: rgba(255, 46, 85, 0.1);
+  }
+  .btn-danger:hover {
+    background: rgba(255, 46, 85, 0.3);
+    box-shadow: 0 0 14px rgba(255, 46, 85, 0.5);
+  }
+  .btn-amber {
+    border-color: rgba(255, 184, 0, 0.65);
+    background: rgba(255, 184, 0, 0.1);
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: linear-gradient(180deg, rgba(4,9,18,0.92), rgba(4,9,18,0.2));
+    border-bottom: 1px solid rgba(0,240,255,0.2);
+  }
+  .brand-title { font-size: 18px; font-weight: 800; color: var(--cyan); }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+
+  /* Screens / Overlays */
+  .screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(4, 8, 15, 0.72);
+    backdrop-filter: blur(4px);
+  }
+  .hidden { display: none !important; }
+
+  /* Title Screen */
+  #screen-title {
+    background: linear-gradient(90deg, rgba(30,8,20,0.92) 0%, rgba(30,8,20,0.30) 55%, rgba(30,8,20,0.85) 100%);
+    justify-content: space-between;
+    padding: 40px 6%;
+  }
+  .title-left {
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .title-tag {
+    display: inline-block;
+    width: fit-content;
+    font-size: 12px;
+    padding: 3px 10px;
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    background: rgba(255,184,0,0.08);
+  }
+  .title-main { font-size: 38px; line-height: 1.15; }
+  .title-en { font-size: 14px; color: var(--cyan); letter-spacing: 3px; }
+  .menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .menu-list .btn { text-align: left; padding: 12px 18px; font-size: 15px; }
+
+  .title-right {
+    width: 300px;
+    background: var(--panel);
+    border: 1px solid rgba(0,240,255,0.35);
+    border-radius: 6px;
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(0,240,255,0.12);
+  }
+
+  /* Modal Card */
+  .modal-card {
+    width: min(860px, 95vw);
+    max-height: 86vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid rgba(0,240,255,0.45);
+    border-radius: 6px;
+    padding: 24px;
+    box-shadow: 0 0 40px rgba(0, 240, 255, 0.16);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(0,240,255,0.2);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .char-card {
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(8, 16, 28, 0.85);
+    border-radius: 6px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .char-card:hover, .char-card.selected {
+    border-color: var(--cyan);
+    box-shadow: 0 0 18px rgba(0,240,255,0.28);
+    background: rgba(0, 40, 60, 0.45);
+  }
+  .portrait-box {
+    width: 100%;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    background: radial-gradient(circle, rgba(0,240,255,0.12), rgba(0,0,0,0.6));
+  }
+  .portrait-box.glitch-hit {
+    animation: hitFlash 0.35s ease;
+  }
+  @keyframes hitFlash {
+    0% { filter: hue-rotate(90deg) brightness(2); transform: translateX(-4px); }
+    50% { filter: contrast(2.2); transform: translateX(4px); }
+    100% { filter: none; transform: none; }
+  }
+
+  /* In-Game HUD */
+  .game-side-left, .game-side-right {
+    position: fixed;
+    top: 72px;
+    width: 245px;
+    background: var(--panel);
+    border: 1px solid rgba(0,240,255,0.3);
+    border-radius: 6px;
+    padding: 14px;
+    z-index: 12;
+  }
+  .game-side-left { left: 16px; }
+  .game-side-right { right: 16px; }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 5px 0;
+    border-bottom: 1px dashed rgba(255,255,255,0.1);
+  }
+  .bottom-bar {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: linear-gradient(0deg, rgba(4,9,18,0.92), transparent);
+  }
+  .choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,240,255,0.16);
+    border: 1px solid var(--cyan);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    z-index: 50;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .toast.error {
+    border-color: var(--red);
+    background: rgba(255,46,85,0.22);
+    color: #ffd6de;
+  }
+  .log-entry {
+    border-left: 2px solid var(--cyan);
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    background: rgba(255,255,255,0.03);
+    font-size: 13px;
+  }
+  label.toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    margin-top: 8px;
+    cursor: pointer;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+<audio id="bgm-audio" loop preload="auto" src="jazz-bgm.wav"></audio>
+<div id="canvas-container"></div>
+<div class="scanline"></div>
+<div id="toast" class="toast hidden"></div>
+
+<!-- Top HUD -->
+<div class="hud-layer">
+  <div class="topbar pointer-auto">
+    <div>
+      <div class="brand-title">1142923-FinalTerm | 機械餘燼：零號協議</div>
+      <div class="brand-sub" id="chapter-badge">序章：地下避難所 — 待機中</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="btn" id="btn-audio-toggle" onclick="toggleAudio()">????</button>
+      <button class="btn" onclick="openModal('screen-help')">??</button>
+      <button class="btn" onclick="returnToTitle()">???</button>
+    </div>
+  </div>
+
+  <!-- Bottom In-Game Controls -->
+  <div class="bottom-bar pointer-auto hidden" id="game-bottom-bar">
+    <button class="btn" onclick="passTurn()">虛手 (Pass)</button>
+    <button class="btn" onclick="undoMove()">悔棋</button>
+    <button class="btn btn-amber" onclick="endGameAndScore(false)">結算地盤</button>
+    <button class="btn btn-danger" onclick="resignGame()">認輸撤退</button>
+    <button class="btn" onclick="resetCamera()">重置視角</button>
+  </div>
+</div>
+
+<!-- In-Game Side Panels -->
+<div class="game-side-left hidden" id="game-left-panel">
+  <div style="font-size:12px; color:var(--cyan); margin-bottom:6px;">通訊連結中</div>
+  <div class="portrait-box" id="hud-portrait"></div>
+  <div style="font-weight:700; font-size:15px;" id="hud-char-name">芮文</div>
+  <div style="font-size:12px; color:var(--muted); margin-bottom:8px;" id="hud-char-tendency">傾向：改寫與自由</div>
+  <div style="font-size:12px; line-height:1.5; background:rgba(0,0,0,0.35); padding:8px; border-radius:4px;" id="hud-dialogue">
+    「節點連線完成。落子切斷他們的邏輯迴路！」
+  </div>
+</div>
+
+<div class="game-side-right hidden" id="game-right-panel">
+  <div style="font-size:12px; color:var(--cyan); margin-bottom:8px;">協議棋盤狀態 (9×9)</div>
+  <div class="stat-row"><span>當前行動</span><strong id="hud-turn" style="color:var(--cyan)">金方 (玩家)</strong></div>
+  <div class="stat-row"><span>金方提子</span><strong id="hud-cap-b">0</strong></div>
+  <div class="stat-row"><span>白方提子</span><strong id="hud-cap-w">0</strong></div>
+  <div class="stat-row"><span>回合數</span><strong id="hud-moves">0</strong></div>
+  <div class="stat-row"><span>AI 難度</span><strong id="hud-diff" style="color:var(--red)">1</strong></div>
+  <div class="stat-row"><span>避難所狀態</span><strong id="hud-shelter" style="color:var(--amber)">安全</strong></div>
+  <div style="margin-top:10px; border-top:1px solid rgba(255,255,255,0.12); padding-top:8px;">
+    <label class="toggle-row"><input type="checkbox" id="chk-preview" checked onchange="syncOptions()" /> 顯示落點預覽</label>
+    <label class="toggle-row"><input type="checkbox" id="chk-liberty" onchange="syncOptions()" /> 顯示選中/最新氣數</label>
+    <label class="toggle-row"><input type="checkbox" id="chk-ai" checked onchange="syncOptions()" /> 對手：零號 AI</label>
+  </div>
+  <div style="font-size:11px; color:var(--muted); margin-top:10px; line-height:1.4;">
+    左鍵：落子｜右鍵拖曳：360° 旋轉<br/>滾輪：縮放｜可俯仰觀察底部核心
+  </div>
+</div>
+
+<!-- Title Screen -->
+<div class="screen" id="screen-title">
+  <div class="title-left">
+    <span class="title-tag">學號 1142923 ｜ FINAL TERM</span>
+    <h1 class="title-main glitch" data-text="機械餘燼：零號協議">機械餘燼：零號協議</h1>
+    <div class="title-en">MACHINE ASH: PROTOCOL ZERO</div>
+    <p style="font-size:14px; color:#b8d4e8; line-height:1.6;">
+      零號防衛協議失控，機械軍團佔領地表。潛入廢都，透過 3D 九路協議棋盤奪回能源節點，決定關閉、改寫或繼承零號核心。
+    </p>
+    <div class="menu-list">
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:4px;">
+        <span style="font-size:12px; color:var(--muted); white-space:nowrap;">棋盤大小</span>
+        <select id="size-select" style="flex:1; background:rgba(40,10,28,0.9); color:var(--text); border:1px solid rgba(255,110,199,0.45); padding:8px 10px; border-radius:3px; font-size:13px;">
+          <option value="9" selected>9 x 9（入門）</option>
+          <option value="13">13 x 13（進階）</option>
+          <option value="19">19 x 19（高手）</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:4px;">
+        <span style="font-size:12px; color:var(--muted); white-space:nowrap;">起始章節</span>
+        <select id="chapter-select" style="flex:1; background:rgba(40,10,28,0.9); color:var(--text); border:1px solid rgba(255,110,199,0.45); padding:8px 10px; border-radius:3px; font-size:13px;">
+          <option value="0">序章：地下避難所（簡單）</option>
+          <option value="1">第一章：廢棄工廠（普通）</option>
+          <option value="2">第二章：無人機巢穴（困難）</option>
+          <option value="3" selected>第三章：中央伺服塔（最難）</option>
+          <option value="4" disabled>終章：零號核心（需通關解鎖）</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="startCampaign()">▶ 啟動協議（開始遊戲）</button>
+      <div style="background:rgba(0,0,0,0.25); border:1px solid rgba(0,240,255,0.2); border-radius:4px; padding:10px 12px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">章節選擇（可自由跳關）</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="chapter-select" class="btn" style="flex:1; padding:8px 10px; background:#0a1624; color:var(--text);">
+            <option value="0">序章：地下避難所（難度 1）</option>
+            <option value="1">第一章：廢棄工廠（難度 2）</option>
+            <option value="2">第二章：無人機巢穴（難度 3）</option>
+            <option value="3">第三章：中央伺服塔（難度 4）</option>
+            <option value="4">終章：零號核心（難度 5 / 地獄）</option>
+          </select>
+          <button class="btn btn-amber" onclick="startFromSelectedChapter()">前往章節</button>
+        </div>
+      </div>
+      <button class="btn" onclick="openModal('screen-chars')">◈ 選擇角色</button>
+      <button class="btn" onclick="openModal('screen-help')">? 玩法介紹</button>
+      <button class="btn" onclick="openLogModal()">≡ 任務紀錄（故事）</button>
+      <button class="btn" onclick="openModal('screen-settings')">⚙ 設定</button>
+      <button class="btn btn-danger" onclick="showToast('已安全斷開連線（關閉視窗即可離開）')">✕ 離開</button>
+    </div>
+  </div>
+  <div class="title-right">
+    <div style="font-size:12px; color:var(--cyan); margin-bottom:6px;">目前同行角色</div>
+    <div class="portrait-box" id="title-char-portrait"></div>
+    <div style="font-weight:700; font-size:17px;" id="title-char-name">芮文（反抗軍駭客）</div>
+    <div style="font-size:12px; color:var(--amber); margin:4px 0 8px;" id="title-char-tendency">傾向：改寫與自由</div>
+    <p style="font-size:12px; color:var(--muted); line-height:1.5;" id="title-char-desc">
+      連帽外套與全息護目鏡，擅長入侵舊文明系統。
+    </p>
+  </div>
+</div>
+
+<!-- Character Selection -->
+<div class="screen hidden" id="screen-chars">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>避難所艙門前 — 選擇同行角色</h2>
+      <button class="btn" onclick="closeModals()">返回</button>
+    </div>
+    <div class="char-grid" id="char-grid"></div>
+    <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
+      <button class="btn btn-primary" onclick="closeModals()">確認同行者</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div class="screen hidden" id="screen-help">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>玩法介紹與協議規則</h2>
+      <button class="btn" onclick="closeModals()">關閉</button>
+    </div>
+    <div style="font-size:14px; line-height:1.75; color:#d4e8f7;">
+      <p><strong>目標：</strong>在 9×9 協議棋盤上佔領更多節點區域（圍地），終局比分數較高者勝出。</p>
+      <ol style="padding-left:20px; margin:10px 0;">
+        <li>金白輪流落子，金方（玩家）先行。</li>
+        <li>棋子下在空交叉點，落子後不可移動。</li>
+        <li>相鄰空點為「氣」；相連同色棋子共用氣。</li>
+        <li>氣被封盡的棋塊會被紅色掃描光分解提走。</li>
+        <li>禁止自殺手與重複同形局面（打劫簡化規則）；連續虛手或無爭點後計算地盤（中國規則 + 貼目 3.5）。</li>
+      </ol>
+      <p><strong>操作方式：</strong></p>
+      <ul style="padding-left:20px;">
+        <li><strong>滑鼠左鍵：</strong>在交叉點落子（全息掃描顯化動畫）。</li>
+        <li><strong>滑鼠右鍵拖曳：</strong>360° 旋轉與俯仰 3D 伺服核心棋盤。</li>
+        <li><strong>滑鼠滾輪：</strong>縮放視角。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Mission Log -->
+<div class="screen hidden" id="screen-log">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>任務紀錄與故事抉擇</h2>
+      <button class="btn" onclick="closeModals()">關閉</button>
+    </div>
+    <div id="log-content"></div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="screen hidden" id="screen-settings">
+  <div class="modal-card" style="max-width:460px;">
+    <div class="modal-header">
+      <h2>系統設定</h2>
+      <button class="btn" onclick="closeModals()">關閉</button>
+    </div>
+    <label class="toggle-row"><input type="checkbox" id="set-audio" checked onchange="setAudioEnabled(this.checked)" /> 啟用低頻合成器配樂與音效</label>
+    <label class="toggle-row"><input type="checkbox" id="set-preview" checked onchange="document.getElementById('chk-preview').checked=this.checked; syncOptions();" /> 預設顯示落點預覽</label>
+    <label class="toggle-row"><input type="checkbox" id="set-liberty" onchange="document.getElementById('chk-liberty').checked=this.checked; syncOptions();" /> 預設顯示氣數資訊</label>
+    <label class="toggle-row"><input type="checkbox" id="set-ai" checked onchange="document.getElementById('chk-ai').checked=this.checked; syncOptions();" /> 單人模式（對戰零號 AI）</label>
+  </div>
+</div>
+
+<!-- Story Briefing / Choice Modal -->
+<div class="screen hidden" id="screen-story">
+  <div class="modal-card" style="max-width:620px;">
+    <div class="modal-header">
+      <h2 id="story-title">章節標題</h2>
+    </div>
+    <p id="story-desc" style="font-size:14px; line-height:1.75; color:#d8ecff;"></p>
+    <div class="choice-list" id="story-choices"></div>
+  </div>
+</div>
+
+<!-- Ending Screen -->
+<div class="screen hidden" id="screen-ending">
+  <div class="modal-card" style="max-width:640px; text-align:center;">
+    <div style="font-size:12px; color:var(--amber); letter-spacing:2px;">PROTOCOL RESULT</div>
+    <h2 id="end-title" class="glitch" data-text="結局" style="font-size:28px; margin:8px 0;"></h2>
+    <p id="end-desc" style="font-size:14px; line-height:1.75; color:#d4e8f7; margin:12px 0;"></p>
+    <div id="end-stats" style="font-size:13px; color:var(--muted); margin-bottom:18px;"></div>
+    <div style="display:flex; justify-content:center; gap:12px;">
+      <button class="btn btn-primary" onclick="startCampaign()">重新啟動協議</button>
+      <button class="btn" onclick="returnToTitle()">返回主選單</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   1. CHARACTERS & CHAPTERS
+   ========================= */
+const CHARACTERS = [
+  {
+    id: 'raven',
+    name: '芮文',
+    role: '反抗軍駭客',
+    tendency: '改寫與自由',
+    desc: '連帽外套與全息護目鏡，擅長入侵系統。解鎖特殊結局線索。',
+    hint: '專屬提示：偏向「改寫」零號協議。',
+    color: '#00f0ff',
+    svg: `<svg viewBox="0 0 120 120" width="120" height="120">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#004466"/></linearGradient></defs>
+      <path d="M25,112 L38,68 Q60,52 82,68 L95,112 Z" fill="#132233" stroke="#00f0ff" stroke-width="2"/>
+      <path d="M35,58 Q35,20 60,20 Q85,20 85,58 L80,72 Q60,64 40,72 Z" fill="#0d1826" stroke="#00f0ff" stroke-width="2"/>
+      <ellipse cx="60" cy="48" rx="18" ry="20" fill="#d8b9a3"/>
+      <rect x="41" y="40" width="38" height="12" rx="4" fill="url(#g1)" opacity="0.9"/>
+      <line x1="45" y1="46" x2="75" y2="46" stroke="#ffffff" stroke-width="1.5" opacity="0.8"/>
+      <path d="M48,78 L72,78 M52,88 L68,88" stroke="#00f0ff" stroke-width="2"/>
+    </svg>`
+  },
+  {
+    id: 'igor',
+    name: '伊格爾',
+    role: '前線軍官',
+    tendency: '秩序與反攻',
+    desc: '破損軍大衣與機械臂，重視紀律與犧牲。',
+    hint: '專屬提示：偏向「摧毀」零號核心。',
+    color: '#ff2e55',
+    svg: `<svg viewBox="0 0 120 120" width="120" height="120">
+      <path d="M22,112 L34,66 L86,66 L98,112 Z" fill="#23181e" stroke="#ff2e55" stroke-width="2"/>
+      <rect x="76" y="72" width="18" height="34" rx="4" fill="#4f5c69" stroke="#ff2e55" stroke-width="1.5"/>
+      <circle cx="60" cy="46" r="19" fill="#c9a58c"/>
+      <path d="M40,42 Q60,22 80,42 L78,34 Q60,16 42,34 Z" fill="#3a2c24"/>
+      <line x1="48" y1="45" x2="56" y2="45" stroke="#111" stroke-width="3"/>
+      <line x1="64" y1="45" x2="72" y2="45" stroke="#ff2e55" stroke-width="3"/>
+      <path d="M44,68 L76,68 L60,86 Z" fill="#52202b"/>
+    </svg>`
+  },
+  {
+    id: 'nova',
+    name: '諾娃',
+    role: '仿生少女',
+    tendency: '共存與認同',
+    desc: '人類與機械混合外觀，眼部帶有數據光環。',
+    hint: '專屬提示：偏向「融合」建立共生紀元。',
+    color: '#b86bff',
+    svg: `<svg viewBox="0 0 120 120" width="120" height="120">
+      <path d="M28,112 L42,68 L78,68 L92,112 Z" fill="#1e1b2f" stroke="#b86bff" stroke-width="2"/>
+      <path d="M36,48 Q36,18 60,18 Q84,18 84,48 L88,78 L32,78 Z" fill="#dce6f2"/>
+      <ellipse cx="60" cy="49" rx="16" ry="18" fill="#ebd6cb"/>
+      <circle cx="52" cy="47" r="4" fill="none" stroke="#b86bff" stroke-width="2"/>
+      <circle cx="68" cy="47" r="4" fill="none" stroke="#00f0ff" stroke-width="2"/>
+      <circle cx="60" cy="82" r="6" fill="none" stroke="#b86bff" stroke-width="2"/>
+    </svg>`
+  },
+  {
+    id: 'marlowe',
+    name: '神父馬洛',
+    role: '流亡牧師',
+    tendency: '信仰與救贖',
+    desc: '披著防輻射斗篷、胸前掛舊十字架，守護人類靈魂。',
+    hint: '專屬提示：偏向拯救避難所與尋求救贖。',
+    color: '#ffb800',
+    svg: `<svg viewBox="0 0 120 120" width="120" height="120">
+      <path d="M24,112 L38,62 Q60,50 82,62 L96,112 Z" fill="#262118" stroke="#ffb800" stroke-width="2"/>
+      <circle cx="60" cy="46" r="18" fill="#c7ab95"/>
+      <path d="M44,54 Q60,68 76,54 L74,64 Q60,72 46,64 Z" fill="#b8b8b8"/>
+      <line x1="60" y1="74" x2="60" y2="100" stroke="#ffb800" stroke-width="4"/>
+      <line x1="50" y1="82" x2="70" y2="82" stroke="#ffb800" stroke-width="4"/>
+    </svg>`
+  }
+];
+
+const CHAPTERS = [
+  {
+    name: '序章：地下避難所',
+    desc: '警報響起，避難所的舊能源節點即將枯竭。你必須先決定出發前的物資配置，再進入協議棋盤校準。',
+    choices: [
+      { label: '拯救傷患（提升避難所安全，解鎖隱藏線索）', effect: { shelterSaved: true, sideKey: 1 }, note: '選擇優先拯救避難所傷患' },
+      { label: '強徵資源（強化戰力，節點優先）', effect: { shelterSaved: false, resource: 1 }, note: '選擇優先奪取能源資源' },
+      { label: '駭入監控（獲得系統優勢與隱藏紀錄）', effect: { hack: 1, shelterSaved: true }, note: '選擇駭入舊文明監控系統' }
+    ]
+  },
+  {
+    name: '第一章：廢棄工廠',
+    desc: '金屬廢墟中傳來電流低鳴，防衛無人機封鎖了第一座能源核心。你必須做出戰術判斷。',
+    choices: [
+      { label: '掩護平民撤離（穩固避難所訊號）', effect: { shelterSaved: true }, note: '在廢棄工廠掩護平民撤離' },
+      { label: '搶奪工廠電源（奪取能源核心）', effect: { resource: 1 }, note: '在廢棄工廠搶奪備用電源' },
+      { label: '駭入產線終端（解析零號程式碼）', effect: { hack: 1 }, note: '在廢棄工廠駭入產線終端' }
+    ]
+  },
+  {
+    name: '第二章：無人機巢穴',
+    desc: '高空盤旋著成群機械蜂，這裡的伺服節點保存著零號早期的邏輯備份。',
+    choices: [
+      { label: '釋放救援信標（支援地下避難所）', effect: { shelterSaved: true }, note: '於巢穴釋放救援信標' },
+      { label: '強行超載巢穴（破壞敵方節點）', effect: { resource: 1 }, note: '強行超載無人機巢穴' },
+      { label: '複製邏輯備份（隱藏結局關鍵）', effect: { hack: 1, sideKey: 1 }, note: '複製了零號邏輯備份' }
+    ]
+  },
+  {
+    name: '第三章：中央伺服塔',
+    desc: '高塔直插雷雲，閃電不斷劈落。零號協議的主防線就在眼前。',
+    choices: [
+      { label: '修補防禦護盾（保衛避難所）', effect: { shelterSaved: true }, note: '修補了中央伺服塔防禦護盾' },
+      { label: '切斷高層供電（削弱零號）', effect: { resource: 1 }, note: '切斷了伺服塔高層供電' },
+      { label: '植入後門協議（為改寫/融合做準備）', effect: { hack: 1 }, note: '植入了後門協議' }
+    ]
+  },
+  {
+    name: '終章：零號核心',
+    desc: '終於抵達零號核心。在最後的九路協議對局前，決定人類與機械的未來方向。',
+    choices: [
+      { label: '摧毀零號核心（解放線）', effect: { coreChoice: 'destroy' }, note: '最終抉擇：摧毀零號核心' },
+      { label: '改寫零號規則（重寫線）', effect: { coreChoice: 'rewrite' }, note: '最終抉擇：改寫零號規則' },
+      { label: '融合零號與人類（共生線）', effect: { coreChoice: 'merge' }, note: '最終抉擇：融合零號與人類' }
+    ]
+  }
+];
+
+let state = {
+  charId: 'raven',
+  chapterIdx: 0,
+  shelterSaved: true,
+  hackCount: 0,
+  sideKeys: 0,
+  coreChoice: 'destroy',
+  logs: [],
+  audioEnabled: true,
+  showPreview: true,
+  showLiberty: false,
+  vsAI: true
+};
+
+/* =========================
+   2. WEB AUDIO SYNTH
+   ========================= */
+let audioCtx = null;
+let bgmOsc = null;
+let bgmGain = null;
+let bgmTimer = null;
+let bgmSeqIndex = 0;
+
+function ensureAudio() {
+  if (!state.audioEnabled) return;
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function getBgmAudio() { return document.getElementById('bgm-audio'); }
+
+function startBGM() {
+  if (!state.audioEnabled) return;
+  const a = getBgmAudio();
+  if (!a) return;
+  a.volume = 0.9;
+  const p = a.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+function stopBGM() {
+  const a = getBgmAudio();
+  if (a) a.pause();
+}
+
+function toggleAudio() {
+  state.audioEnabled = !state.audioEnabled;
+  document.getElementById('btn-audio-toggle').textContent = state.audioEnabled ? '????' : '????';
+  const sa = document.getElementById('set-audio');
+  if (sa) sa.checked = state.audioEnabled;
+  if (state.audioEnabled) { startBGM(); }
+  else { stopBGM(); if (bgmGain) bgmGain.gain.value = 0; }
+}
+
+function setAudioEnabled(val) {
+  state.audioEnabled = val;
+  document.getElementById('btn-audio-toggle').textContent = val ? '????' : '????';
+  const sa = document.getElementById('set-audio');
+  if (sa) sa.checked = val;
+  if (val) { startBGM(); }
+  else { stopBGM(); if (bgmGain) bgmGain.gain.value = 0; }
+}
+
+function playSFX(type) {
+  if (!state.audioEnabled) return;
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  if (type === 'place') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.start(now); osc.stop(now + 0.16);
+  } else if (type === 'capture') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(60, now + 0.28);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.start(now); osc.stop(now + 0.32);
+  } else if (type === 'error') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(140, now);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.start(now); osc.stop(now + 0.2);
+  } else if (type === 'thunder') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.start(now); osc.stop(now + 0.56);
+  }
+}
+
+function toggleAudio() {
+  state.audioEnabled = !state.audioEnabled;
+  document.getElementById('btn-audio-toggle').textContent = state.audioEnabled ? '????' : '????';
+  const sa = document.getElementById('set-audio');
+  if (sa) sa.checked = state.audioEnabled;
+  if (state.audioEnabled) { ensureAudio(); startBGM(); if (bgmGain) bgmGain.gain.value = 0.16; }
+  else { if (bgmGain) bgmGain.gain.value = 0; }
+}
+
+function setAudioEnabled(val) {
+  state.audioEnabled = val;
+  document.getElementById('btn-audio-toggle').textContent = val ? '????' : '????';
+  const sa = document.getElementById('set-audio');
+  if (sa) sa.checked = val;
+  if (val) { ensureAudio(); startBGM(); if (bgmGain) bgmGain.gain.value = 0.16; }
+  else { if (bgmGain) bgmGain.gain.value = 0; }
+}
+
+function playSFX(type) {
+  if (!state.audioEnabled) return;
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  if (type === 'place') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.start(now); osc.stop(now + 0.16);
+  } else if (type === 'capture') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(60, now + 0.28);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.start(now); osc.stop(now + 0.32);
+  } else if (type === 'error') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(140, now);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.start(now); osc.stop(now + 0.2);
+  } else if (type === 'thunder') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.start(now); osc.stop(now + 0.56);
+  }
+}
+
+function toggleAudio() {
+  state.audioEnabled = !state.audioEnabled;
+  document.getElementById('btn-audio-toggle').textContent = state.audioEnabled ? '????' : '????';
+  const sa = document.getElementById('set-audio');
+  if (sa) sa.checked = state.audioEnabled;
+  if (state.audioEnabled) { ensureAudio(); startBGM(); if (bgmGain) bgmGain.gain.value = 0.16; }
+  else { if (bgmGain) bgmGain.gain.value = 0; }
+}
+
+function setAudioEnabled(val) {
+  state.audioEnabled = val;
+  document.getElementById('btn-audio-toggle').textContent = val ? '音效：開' : '音效：關';
+  if (bgmGain) bgmGain.gain.value = val ? 0.085 : 0;
+  if (val) { ensureAudio(); startBGM(); }
+}
+
+/* =========================
+   3. GO ENGINE (9x9)
+   ========================= */
+let SIZE = 9;
+let board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0)); // 0 empty, 1 black, 2 white
+let currentPlayer = 1;
+let captures = { 1: 0, 2: 0 };
+let moveHistory = [];
+let koBoardStr = '';
+let consecutivePasses = 0;
+let inGame = false;
+let lastMove = null;
+
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+function inBounds(r, c) { return r >= 0 && r < SIZE && c >= 0 && c < SIZE; }
+function serializeBoard(b) { return b.map(row => row.join('')).join('|'); }
+
+function getGroupAndLiberties(b, r, c) {
+  const color = b[r][c];
+  if (color === 0) return { group: [], liberties: new Set() };
+  const visited = new Set();
+  const liberties = new Set();
+  const group = [];
+  const stack = [[r, c]];
+  visited.add(r + ',' + c);
+  while (stack.length) {
+    const [cr, cc] = stack.pop();
+    group.push([cr, cc]);
+    for (const [dr, dc] of DIRS) {
+      const nr = cr + dr, nc = cc + dc;
+      if (!inBounds(nr, nc)) continue;
+      if (b[nr][nc] === 0) liberties.add(nr + ',' + nc);
+      else if (b[nr][nc] === color && !visited.has(nr + ',' + nc)) {
+        visited.add(nr + ',' + nc);
+        stack.push([nr, nc]);
+      }
+    }
+  }
+  return { group, liberties };
+}
+
+function tryPlayMove(r, c, color) {
+  if (!inBounds(r, c) || board[r][c] !== 0) return { ok: false, reason: '此節點已有棋子' };
+  const next = board.map(row => row.slice());
+  next[r][c] = color;
+  const opp = color === 1 ? 2 : 1;
+  let captured = [];
+  for (const [dr, dc] of DIRS) {
+    const nr = r + dr, nc = c + dc;
+    if (inBounds(nr, nc) && next[nr][nc] === opp) {
+      const res = getGroupAndLiberties(next, nr, nc);
+      if (res.liberties.size === 0) {
+        captured.push(...res.group);
+      }
+    }
+  }
+  captured.forEach(([cr, cc]) => next[cr][cc] = 0);
+  const selfRes = getGroupAndLiberties(next, r, c);
+  if (selfRes.liberties.size === 0) return { ok: false, reason: '禁入點：自殺手' };
+  const nextStr = serializeBoard(next);
+  if (nextStr === koBoardStr) return { ok: false, reason: '禁入點：打劫重複同形' };
+  return { ok: true, nextBoard: next, captured };
+}
+
+function calculateChineseScore() {
+  let black = 0, white = 3.5; // komi 3.5
+  const visited = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (board[r][c] === 1) black++;
+      else if (board[r][c] === 2) white++;
+      else if (!visited[r][c]) {
+        const stack = [[r, c]];
+        visited[r][c] = true;
+        let count = 0;
+        const borders = new Set();
+        while (stack.length) {
+          const [cr, cc] = stack.pop();
+          count++;
+          for (const [dr, dc] of DIRS) {
+            const nr = cr + dr, nc = cc + dc;
+            if (!inBounds(nr, nc)) continue;
+            if (board[nr][nc] === 0 && !visited[nr][nc]) {
+              visited[nr][nc] = true;
+              stack.push([nr, nc]);
+            } else if (board[nr][nc] !== 0) borders.add(board[nr][nc]);
+          }
+        }
+        if (borders.size === 1) {
+          if (borders.has(1)) black += count;
+          else white += count;
+        }
+      }
+    }
+  }
+  return { black, white };
+}
+
+function evaluateBoardForAI(b, capsAI, capsPlayer) {
+  // Positive is good for AI (white/player2)
+  let score = (capsAI - capsPlayer) * 12;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (b[r][c] === 0) continue;
+      const info = getGroupAndLiberties(b, r, c);
+      const libs = info.liberties.size;
+      if (b[r][c] === 2) {
+        score += 1.2;
+        score += Math.min(libs, 5) * 0.6;
+        if (libs === 1) score -= 2.5;
+      } else {
+        score -= 1.1;
+        score -= Math.min(libs, 5) * 0.55;
+        if (libs === 1) score += 3.5; // can capture soon
+        if (libs === 2) score += 1.2;
+      }
+    }
+  }
+  return score;
+}
+
+function evaluateBoardForWhite(b, capW, capB) {
+  // Positive is good for white
+  let score = (capW - capB) * 6;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const v = b[r][c];
+      if (v === 0) continue;
+      const libs = getGroupAndLiberties(b, r, c).liberties.size;
+      if (v === 2) {
+        score += 2.2 + Math.min(libs, 5) * 0.6;
+        // center influence
+        score += (4 - (Math.abs(r-4)+Math.abs(c-4)) * 0.15);
+      } else {
+        score -= 2.0 + Math.min(libs, 5) * 0.55;
+        if (libs === 1) score += 2.5; // can threaten
+      }
+    }
+  }
+  return score;
+}
+
+function simulateMoveOn(b, r, c, color) {
+  if (!inBounds(r,c) || b[r][c] !== 0) return null;
+  const next = b.map(row => row.slice());
+  next[r][c] = color;
+  const opp = color === 1 ? 2 : 1;
+  let captured = [];
+  for (const [dr, dc] of DIRS) {
+    const nr = r + dr, nc = c + dc;
+    if (inBounds(nr, nc) && next[nr][nc] === opp) {
+      const res = getGroupAndLiberties(next, nr, nc);
+      if (res.liberties.size === 0) captured.push(...res.group);
+    }
+  }
+  captured.forEach(([cr,cc]) => next[cr][cc] = 0);
+  const selfRes = getGroupAndLiberties(next, r, c);
+  if (selfRes.liberties.size === 0) return null;
+  return { next, capturedCount: captured.length };
+}
+
+function aiPickMove() {
+  const difficulty = Math.min(4, Math.max(0, state.chapterIdx)); // 0..4
+  const candidates = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const check = tryPlayMove(r, c, 2);
+      if (!check.ok) continue;
+      let score = check.captured.length * 18;
+      const distCenter = Math.abs(r - 4) + Math.abs(c - 4);
+      score += (8 - distCenter) * 0.8;
+
+      // local shape
+      for (const [dr, dc] of DIRS) {
+        const nr = r + dr, nc = c + dc;
+        if (!inBounds(nr,nc)) continue;
+        if (board[nr][nc] === 2) score += 1.5;
+        if (board[nr][nc] === 1) score += 1.8;
+      }
+
+      // liberties after move
+      const libs = getGroupAndLiberties(check.nextBoard, r, c).liberties.size;
+      score += Math.min(libs, 5) * 0.9;
+      if (libs === 1 && check.captured.length === 0) score -= 6;
+
+      // avoid filling own safe eye (simple)
+      let friendlyNeighbors = 0, emptyNeighbors = 0;
+      for (const [dr,dc] of DIRS) {
+        const nr=r+dr,nc=c+dc;
+        if (!inBounds(nr,nc)) { friendlyNeighbors++; continue; }
+        if (board[nr][nc] === 2) friendlyNeighbors++;
+        if (board[nr][nc] === 0) emptyNeighbors++;
+      }
+      if (friendlyNeighbors === 4 && check.captured.length === 0) score -= 20;
+
+      // 2-ply lookahead for harder chapters
+      if (difficulty >= 2) {
+        let worstReply = Infinity;
+        let sawReply = false;
+        // sample opponent replies
+        const replies = [];
+        for (let rr = 0; rr < SIZE; rr++) {
+          for (let cc = 0; cc < SIZE; cc++) {
+            const sim = simulateMoveOn(check.nextBoard, rr, cc, 1);
+            if (!sim) continue;
+            // quick heuristic for black reply strength
+            let replyScore = sim.capturedCount * 10;
+            const libsB = getGroupAndLiberties(sim.next, rr, cc).liberties.size;
+            replyScore += Math.min(libsB,4) * 0.5;
+            replies.push({ rr, cc, replyScore, next: sim.next, cap: sim.capturedCount });
+          }
+        }
+        replies.sort((a,b)=>b.replyScore-a.replyScore);
+        const limit = difficulty >= 4 ? 18 : (difficulty === 3 ? 12 : 8);
+        const topReplies = replies.slice(0, limit);
+        if (topReplies.length === 0) {
+          worstReply = evaluateBoardForWhite(check.nextBoard, captures[2] + check.captured.length, captures[1]) + 10;
+        } else {
+          for (const rep of topReplies) {
+            sawReply = true;
+            const val = evaluateBoardForWhite(rep.next, captures[2] + check.captured.length, captures[1] + rep.cap);
+            if (val < worstReply) worstReply = val;
+          }
+        }
+        if (sawReply) score += worstReply * (difficulty >= 4 ? 0.9 : 0.55);
+      } else {
+        // shallow eval
+        score += evaluateBoardForWhite(check.nextBoard, captures[2] + check.captured.length, captures[1]) * 0.15;
+      }
+
+      // randomness scaled down by difficulty
+      const randomness = [3.5, 2.2, 1.2, 0.5, 0.05][difficulty];
+      score += Math.random() * randomness;
+
+      // chapter 4 extra: punish moves that give black easy captures
+      if (difficulty >= 4) {
+        // prefer moves that reduce black liberties nearby
+        for (const [dr,dc] of DIRS) {
+          const nr=r+dr,nc=c+dc;
+          if (inBounds(nr,nc) && board[nr][nc] === 1) {
+            const libsB = getGroupAndLiberties(board, nr, nc).liberties.size;
+            if (libsB <= 2) score += (3 - libsB) * 4;
+          }
+        }
+      }
+
+      candidates.push({ r, c, score });
+    }
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a,b)=>b.score-a.score);
+
+  // For easy chapters, sometimes pick from top few
+  if (difficulty === 0 && candidates.length > 4) {
+    return candidates[Math.floor(Math.random() * Math.min(4, candidates.length))];
+  }
+  if (difficulty === 1 && candidates.length > 3) {
+    return candidates[Math.floor(Math.random() * Math.min(2, candidates.length))];
+  }
+  return candidates[0];
+}
+
+/* =========================
+   4. THREE.JS 3D BOARD
+   ========================= */
+let scene, camera, renderer, boardGroup, raycaster, mouse;
+let stoneMeshes = {};
+let animEffects = [];
+let hoverMesh = null;
+let lastMarker = null;
+let gridPlanes = [];
+let fallParticles = null;
+let fallParticleVel = null;
+
+const SPACING = 0.72;
+let BOARD_HALF = (SIZE - 1) * SPACING / 2;
+
+let camSpherical = { theta: 0.55, phi: 0.85, radius: 9.2 };
+let isRightDragging = false;
+let lastMouse = { x: 0, y: 0 };
+let autoRotate = true;
+
+function gridToWorld(r, c) {
+  return {
+    x: c * SPACING - BOARD_HALF,
+    z: r * SPACING - BOARD_HALF
+  };
+}
+
+
+function rebuildBoardGeometry() {
+  if (!boardGroup) return;
+  while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
+  gridPlanes = [];
+  stoneMeshes = {};
+  BOARD_HALF = (SIZE - 1) * SPACING / 2;
+
+  const baseGeo = new THREE.BoxGeometry(BOARD_HALF * 2 + 1.25, 0.45, BOARD_HALF * 2 + 1.25);
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0xff79c6,
+    metalness: 0.78,
+    roughness: 0.22,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    emissive: 0xff4fa3,
+    emissiveIntensity: 0.22
+  });
+  const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+  baseMesh.position.y = -0.25;
+  boardGroup.add(baseMesh);
+
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xff9fd0, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < SIZE; i++) {
+    const pos = i * SPACING - BOARD_HALF;
+    const g1 = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-BOARD_HALF, 0.01, pos),
+      new THREE.Vector3(BOARD_HALF, 0.01, pos)
+    ]);
+    boardGroup.add(new THREE.Line(g1, lineMat));
+    const g2 = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(pos, 0.01, -BOARD_HALF),
+      new THREE.Vector3(pos, 0.01, BOARD_HALF)
+    ]);
+    boardGroup.add(new THREE.Line(g2, lineMat));
+  }
+
+  const ledGeo = new THREE.BoxGeometry(0.14, 0.08, 0.14);
+  const ledCount = Math.max(6, Math.floor(SIZE * 0.7));
+  for (let i = 0; i < ledCount; i++) {
+    const led = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff8fcf : 0xff2a4f }));
+    const x = -BOARD_HALF + (i * (BOARD_HALF * 2 / Math.max(1, ledCount - 1)));
+    led.position.set(x, -0.1, BOARD_HALF + 0.65);
+    boardGroup.add(led);
+  }
+
+  const hitGeo = new THREE.PlaneGeometry(SPACING * 0.92, SPACING * 0.92);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const m = new THREE.Mesh(hitGeo, hitMat);
+      const p = gridToWorld(r, c);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(p.x, 0.02, p.z);
+      m.userData = { r, c };
+      boardGroup.add(m);
+      gridPlanes.push(m);
+    }
+  }
+
+  const hoverGeo = new THREE.RingGeometry(0.22, 0.31, 6);
+  hoverMesh = new THREE.Mesh(hoverGeo, new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
+  hoverMesh.rotation.x = -Math.PI / 2;
+  hoverMesh.visible = false;
+  boardGroup.add(hoverMesh);
+
+  lastMarker = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 0.18, 6),
+    new THREE.MeshBasicMaterial({ color: 0xff2e55, side: THREE.DoubleSide })
+  );
+  lastMarker.rotation.x = -Math.PI / 2;
+  lastMarker.visible = false;
+  boardGroup.add(lastMarker);
+}
+function initThree() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x1a0814, 0.04);
+
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  updateCameraPosition();
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  raycaster = new THREE.Raycaster();
+  mouse = new THREE.Vector2();
+
+  // Lights
+  const amb = new THREE.AmbientLight(0xffc6de, 0.75);
+  scene.add(amb);
+  const dir = new THREE.DirectionalLight(0xff8fc7, 1.1);
+  dir.position.set(6, 12, 6);
+  scene.add(dir);
+  const dir2 = new THREE.DirectionalLight(0xff2a4f, 0.7);
+  dir2.position.set(-7, -4, -6);
+  scene.add(dir2);
+
+  boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+
+  rebuildBoardGeometry();
+
+  // Falling particles under the board
+  const pCount = 260;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(pCount * 3);
+  fallParticleVel = new Float32Array(pCount);
+  for (let i = 0; i < pCount; i++) {
+    pPos[i*3] = (Math.random() - 0.5) * 10;
+    pPos[i*3+1] = -0.8 - Math.random() * 5.5;
+    pPos[i*3+2] = (Math.random() - 0.5) * 10;
+    fallParticleVel[i] = 0.008 + Math.random() * 0.018;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({
+    color: 0xff8fc7,
+    size: 0.06,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  fallParticles = new THREE.Points(pGeo, pMat);
+  scene.add(fallParticles);
+
+  // Events
+  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  renderer.domElement.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+  window.addEventListener('resize', onResize);
+
+  animate();
+}
+
+function updateCameraPosition() {
+  const x = camSpherical.radius * Math.sin(camSpherical.phi) * Math.sin(camSpherical.theta);
+  const y = camSpherical.radius * Math.cos(camSpherical.phi);
+  const z = camSpherical.radius * Math.sin(camSpherical.phi) * Math.cos(camSpherical.theta);
+  camera.position.set(x, y, z);
+  camera.lookAt(0, 0, 0);
+}
+
+function resetCamera() {
+  camSpherical = { theta: 0.3, phi: 0.75, radius: 9.0 };
+  updateCameraPosition();
+}
+
+function onMouseDown(e) {
+  if (e.button === 2) {
+    isRightDragging = true;
+    autoRotate = false;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (e.button === 0 && inGame) {
+    const hit = pickCell(e);
+    if (hit) handlePlayerClick(hit.r, hit.c);
+  }
+}
+
+function onMouseMove(e) {
+  if (isRightDragging) {
+    const dx = e.clientX - lastMouse.x;
+    const dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    camSpherical.theta -= dx * 0.008;
+    camSpherical.phi = Math.max(0.25, Math.min(2.6, camSpherical.phi - dy * 0.008));
+    updateCameraPosition();
+    return;
+  }
+  if (inGame && state.showPreview) {
+    const hit = pickCell(e);
+    if (hit && board[hit.r][hit.c] === 0) {
+      const p = gridToWorld(hit.r, hit.c);
+      hoverMesh.position.set(p.x, 0.04, p.z);
+      hoverMesh.visible = true;
+    } else {
+      hoverMesh.visible = false;
+    }
+  } else if (hoverMesh) {
+    hoverMesh.visible = false;
+  }
+}
+
+function onMouseUp() { isRightDragging = false; }
+function onWheel(e) {
+  camSpherical.radius = Math.max(4.5, Math.min(16, camSpherical.radius + e.deltaY * 0.006));
+  updateCameraPosition();
+}
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function pickCell(e) {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(gridPlanes);
+  return hits.length ? hits[0].object.userData : null;
+}
+
+function spawnStoneMesh(r, c, color) {
+  const key = r + ',' + c;
+  const p = gridToWorld(r, c);
+  const geo = new THREE.CylinderGeometry(0.27, 0.30, 0.14, 18);
+  const mat = color === 1
+    ? new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.9, roughness: 0.28, emissive: 0x6b4f00, emissiveIntensity: 0.25 })
+    : new THREE.MeshStandardMaterial({ color: 0xeef8ff, metalness: 0.5, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 0.32 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(p.x, 0.08, p.z);
+  mesh.scale.set(0.01, 0.01, 0.01);
+  boardGroup.add(mesh);
+  stoneMeshes[key] = mesh;
+
+  // Holographic Hex Scan Ring + Vertical Beam
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.18, 0.36, 6),
+    new THREE.MeshBasicMaterial({ color: color === 1 ? 0xd4af37 : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 1 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(p.x, 0.05, p.z);
+  boardGroup.add(ring);
+
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.26, 2.2, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: color === 1 ? 0xffd36a : 0xb8ecff, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+  );
+  beam.position.set(p.x, 1.1, p.z);
+  boardGroup.add(beam);
+
+  animEffects.push({ type: 'spawn', mesh, ring, beam, t: 0 });
+}
+
+function captureStoneMesh(r, c) {
+  const key = r + ',' + c;
+  const mesh = stoneMeshes[key];
+  if (!mesh) return;
+  delete stoneMeshes[key];
+  const p = gridToWorld(r, c);
+  const particles = [];
+  for (let i = 0; i < 6; i++) {
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xff2e55, transparent: true, opacity: 1 })
+    );
+    cube.position.set(p.x + (Math.random() - 0.5) * 0.3, 0.15, p.z + (Math.random() - 0.5) * 0.3);
+    boardGroup.add(cube);
+    particles.push({ mesh: cube, vx: (Math.random() - 0.5) * 0.04, vy: 0.04 + Math.random() * 0.06, vz: (Math.random() - 0.5) * 0.04 });
+  }
+  animEffects.push({ type: 'capture', mesh, particles, t: 0 });
+}
+
+function rebuildBoardMeshes() {
+  Object.values(stoneMeshes).forEach(m => boardGroup.remove(m));
+  stoneMeshes = {};
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (board[r][c] !== 0) {
+        const key = r + ',' + c;
+        const p = gridToWorld(r, c);
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.27, 0.30, 0.14, 18),
+          board[r][c] === 1
+            ? new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.9, roughness: 0.28, emissive: 0x6b4f00, emissiveIntensity: 0.25 })
+            : new THREE.MeshStandardMaterial({ color: 0xeef8ff, metalness: 0.5, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 0.32 })
+        );
+        mesh.position.set(p.x, 0.08, p.z);
+        boardGroup.add(mesh);
+        stoneMeshes[key] = mesh;
+      }
+    }
+  }
+  updateLastMarker();
+}
+
+function updateLastMarker() {
+  if (!lastMove) { lastMarker.visible = false; return; }
+  const p = gridToWorld(lastMove.r, lastMove.c);
+  lastMarker.position.set(p.x, 0.17, p.z);
+  lastMarker.visible = true;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (autoRotate && !inGame) {
+    camSpherical.theta += 0.0028;
+    updateCameraPosition();
+  }
+  for (let i = animEffects.length - 1; i >= 0; i--) {
+    const fx = animEffects[i];
+    fx.t += 0.04;
+    if (fx.type === 'spawn') {
+      const s = Math.min(1, fx.t * 1.8);
+      fx.mesh.scale.set(s, s, s);
+      fx.ring.scale.set(1 + fx.t * 0.9, 1 + fx.t * 0.9, 1);
+      fx.ring.material.opacity = Math.max(0, 1 - fx.t);
+      fx.beam.material.opacity = Math.max(0, 0.6 - fx.t * 0.8);
+      if (fx.t >= 1) {
+        boardGroup.remove(fx.ring);
+        boardGroup.remove(fx.beam);
+        animEffects.splice(i, 1);
+      }
+    } else if (fx.type === 'capture') {
+      fx.mesh.scale.multiplyScalar(0.84);
+      fx.particles.forEach(pt => {
+        pt.mesh.position.x += pt.vx;
+        pt.mesh.position.y += pt.vy;
+        pt.mesh.position.z += pt.vz;
+        pt.mesh.material.opacity = Math.max(0, 1 - fx.t * 1.2);
+      });
+      if (fx.t >= 0.9) {
+        boardGroup.remove(fx.mesh);
+        fx.particles.forEach(pt => boardGroup.remove(pt.mesh));
+        animEffects.splice(i, 1);
+      }
+    }
+  }
+  // falling particles
+  if (fallParticles) {
+    const pos = fallParticles.geometry.attributes.position.array;
+    for (let i = 0; i < fallParticleVel.length; i++) {
+      pos[i*3+1] -= fallParticleVel[i];
+      pos[i*3] += Math.sin((Date.now() * 0.001) + i) * 0.0012;
+      if (pos[i*3+1] < -6.5) {
+        pos[i*3+1] = -0.7 - Math.random() * 0.8;
+        pos[i*3] = (Math.random() - 0.5) * 10;
+        pos[i*3+2] = (Math.random() - 0.5) * 10;
+      }
+    }
+    fallParticles.geometry.attributes.position.needsUpdate = true;
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* =========================
+   5. GAME & STORY FLOW
+   ========================= */
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
+}
+
+function getSelectedChar() {
+  return CHARACTERS.find(c => c.id === state.charId) || CHARACTERS[0];
+}
+
+function renderCharacterUI() {
+  const ch = getSelectedChar();
+  document.getElementById('title-char-portrait').innerHTML = ch.svg;
+  document.getElementById('title-char-name').textContent = `${ch.name}（${ch.role}）`;
+  document.getElementById('title-char-tendency').textContent = `傾向：${ch.tendency}`;
+  document.getElementById('title-char-desc').textContent = ch.desc;
+
+  document.getElementById('hud-portrait').innerHTML = ch.svg;
+  document.getElementById('hud-char-name').textContent = ch.name;
+  document.getElementById('hud-char-tendency').textContent = `傾向：${ch.tendency}`;
+
+  const grid = document.getElementById('char-grid');
+  grid.innerHTML = CHARACTERS.map(c => `
+    <div class="char-card ${c.id === state.charId ? 'selected' : ''}" onclick="selectCharacter('${c.id}')">
+      <div class="portrait-box">${c.svg}</div>
+      <div style="font-weight:700; font-size:15px;">${c.name}</div>
+      <div style="font-size:11px; color:var(--cyan); margin-bottom:4px;">${c.role}</div>
+      <div style="font-size:11px; color:var(--amber); margin-bottom:6px;">${c.tendency}</div>
+      <div style="font-size:11px; color:var(--muted); line-height:1.4;">${c.hint}</div>
+    </div>
+  `).join('');
+}
+
+function selectCharacter(id) {
+  state.charId = id;
+  playSFX('place');
+  renderCharacterUI();
+}
+
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function closeModals() {
+  ['screen-chars', 'screen-help', 'screen-log', 'screen-settings', 'screen-story', 'screen-ending'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+}
+
+function openLogModal() {
+  const box = document.getElementById('log-content');
+  if (!state.logs.length) {
+    box.innerHTML = '<p style="color:var(--muted); font-size:13px;">尚無任務紀錄。啟動協議後將自動紀錄章節抉擇。</p>';
+  } else {
+    box.innerHTML = state.logs.map(l => `<div class="log-entry"><strong>${l.chapter}</strong><br/>${l.note}</div>`).join('');
+  }
+  openModal('screen-log');
+}
+
+function returnToTitle() {
+  inGame = false;
+  autoRotate = true;
+  closeModals();
+  document.getElementById('screen-title').classList.remove('hidden');
+  document.getElementById('game-left-panel').classList.add('hidden');
+  document.getElementById('game-right-panel').classList.add('hidden');
+  document.getElementById('game-bottom-bar').classList.add('hidden');
+  document.getElementById('chapter-badge').textContent = '序章：地下避難所 — 待機中';
+}
+
+function startCampaign() {
+  startBGM();
+  playSFX('thunder');
+  const sizeSel = document.getElementById('size-select');
+  const newSize = parseInt(sizeSel ? sizeSel.value : '9', 10);
+  if ([9,13,19].includes(newSize)) {
+    const sizeChanged = newSize !== SIZE;
+    SIZE = newSize;
+    BOARD_HALF = (SIZE - 1) * SPACING / 2;
+    if (sizeChanged) {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+      moveHistory = [];
+      captures = { 1: 0, 2: 0 };
+      lastMove = null;
+      rebuildBoardGeometry();
+    }
+    // adjust camera for board size
+    camSpherical.radius = 7 + SIZE * 0.55;
+    camSpherical.theta = 0.45;
+    camSpherical.phi = 0.85;
+    updateCameraPosition();
+  }
+  const sel = document.getElementById('chapter-select');
+  let startIdx = parseInt(sel ? sel.value : '0', 10);
+  if (isNaN(startIdx) || startIdx < 0) startIdx = 0;
+  if (startIdx >= CHAPTERS.length - 1) startIdx = CHAPTERS.length - 2; // 終章不可直接選
+  state.chapterIdx = startIdx;
+  state.shelterSaved = true;
+  state.hackCount = startIdx >= 2 ? 1 : 0;
+  state.sideKeys = startIdx >= 3 ? 1 : 0;
+  state.coreChoice = 'destroy';
+  state.logs = [];
+  if (startIdx > 0) {
+    state.logs.push({ chapter: '系統', note: `從「${CHAPTERS[startIdx].name}」開始模擬（前置章節已略過）` });
+  }
+  document.getElementById('screen-title').classList.add('hidden');
+  closeModals();
+  showChapterStory();
+}
+
+function showChapterStory() {
+  inGame = false;
+  document.getElementById('game-left-panel').classList.add('hidden');
+  document.getElementById('game-right-panel').classList.add('hidden');
+  document.getElementById('game-bottom-bar').classList.add('hidden');
+  const ch = CHAPTERS[state.chapterIdx];
+  document.getElementById('chapter-badge').textContent = ch.name;
+  document.getElementById('story-title').textContent = ch.name;
+  document.getElementById('story-desc').textContent = ch.desc;
+  const cList = document.getElementById('story-choices');
+  cList.innerHTML = ch.choices.map((opt, idx) =>
+    `<button class="btn" style="text-align:left;" onclick="chooseStoryOption(${idx})">▸ ${opt.label}</button>`
+  ).join('');
+  openModal('screen-story');
+}
+
+function chooseStoryOption(idx) {
+  const ch = CHAPTERS[state.chapterIdx];
+  const opt = ch.choices[idx];
+  if (opt.effect.shelterSaved === false) state.shelterSaved = false;
+  if (opt.effect.shelterSaved === true) state.shelterSaved = true;
+  if (opt.effect.hack) state.hackCount += opt.effect.hack;
+  if (opt.effect.sideKey) state.sideKeys += opt.effect.sideKey;
+  if (opt.effect.coreChoice) state.coreChoice = opt.effect.coreChoice;
+  state.logs.push({ chapter: ch.name, note: opt.note });
+  closeModals();
+  startMatch();
+}
+
+function startMatch() {
+  board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+  currentPlayer = 1;
+  captures = { 1: 0, 2: 0 };
+  moveHistory = [];
+  koBoardStr = '';
+  consecutivePasses = 0;
+  lastMove = null;
+  inGame = true;
+  autoRotate = false;
+  resetCamera();
+  rebuildBoardMeshes();
+  document.getElementById('game-left-panel').classList.remove('hidden');
+  document.getElementById('game-right-panel').classList.remove('hidden');
+  document.getElementById('game-bottom-bar').classList.remove('hidden');
+  updateHUD();
+  showToast(`進入對局：${CHAPTERS[state.chapterIdx].name}`);
+}
+
+function handlePlayerClick(r, c) {
+  if (state.vsAI && currentPlayer === 2) return;
+  const res = tryPlayMove(r, c, currentPlayer);
+  if (!res.ok) {
+    playSFX('error');
+    showToast(res.reason, true);
+    return;
+  }
+  applyMove(r, c, currentPlayer, res);
+  if (state.vsAI && inGame && currentPlayer === 2) {
+    setTimeout(() => {
+      if (!inGame) return;
+      const aiMove = aiPickMove();
+      if (!aiMove) {
+        passTurn();
+      } else {
+        const aiRes = tryPlayMove(aiMove.r, aiMove.c, 2);
+        if (aiRes.ok) applyMove(aiMove.r, aiMove.c, 2, aiRes);
+        else passTurn();
+      }
+    }, 360);
+  }
+}
+
+function applyMove(r, c, color, res) {
+  const prevBoardStr = serializeBoard(board);
+  moveHistory.push({
+    board: board.map(row => row.slice()),
+    captures: { ...captures },
+    currentPlayer,
+    koBoardStr,
+    lastMove
+  });
+  board = res.nextBoard;
+  koBoardStr = prevBoardStr;
+  consecutivePasses = 0;
+  lastMove = { r, c };
+  spawnStoneMesh(r, c, color);
+  playSFX('place');
+
+  if (res.captured.length > 0) {
+    captures[color] += res.captured.length;
+    res.captured.forEach(([cr, cc]) => captureStoneMesh(cr, cc));
+    playSFX('capture');
+    showToast(`提子 +${res.captured.length}！數據節點分解`);
+    const pBox = document.getElementById('hud-portrait');
+    pBox.classList.remove('glitch-hit');
+    void pBox.offsetWidth;
+    pBox.classList.add('glitch-hit');
+    document.getElementById('hud-dialogue').textContent =
+      color === 1 ? '「漂亮！對方迴路被切斷了。」' : '「警告！節點遭到反制！」';
+  } else if (state.showLiberty) {
+    const info = getGroupAndLiberties(board, r, c);
+    document.getElementById('hud-dialogue').textContent = `最新落點氣數：${info.liberties.size}`;
+  }
+
+  currentPlayer = color === 1 ? 2 : 1;
+  updateLastMarker();
+  updateHUD();
+}
+
+function passTurn() {
+  if (!inGame) return;
+  consecutivePasses++;
+  showToast((currentPlayer === 1 ? '金方' : '白方') + ' 虛手 (Pass)');
+  if (consecutivePasses >= 2) {
+    endGameAndScore(false);
+    return;
+  }
+  currentPlayer = currentPlayer === 1 ? 2 : 1;
+  updateHUD();
+}
+
+function undoMove() {
+  if (!moveHistory.length) return;
+  const steps = state.vsAI && moveHistory.length >= 2 ? 2 : 1;
+  let prev = null;
+  for (let i = 0; i < steps; i++) prev = moveHistory.pop();
+  if (!prev) return;
+  board = prev.board;
+  captures = prev.captures;
+  currentPlayer = prev.currentPlayer;
+  koBoardStr = prev.koBoardStr;
+  lastMove = prev.lastMove;
+  rebuildBoardMeshes();
+  updateHUD();
+}
+
+function resignGame() {
+  endGameAndScore(true);
+}
+
+function syncOptions() {
+  state.showPreview = document.getElementById('chk-preview').checked;
+  state.showLiberty = document.getElementById('chk-liberty').checked;
+  state.vsAI = document.getElementById('chk-ai').checked;
+}
+
+function updateHUD() {
+  document.getElementById('hud-turn').textContent = currentPlayer === 1 ? '黑方 (玩家)' : (state.vsAI ? '白方 (零號 AI)' : '白方 (2P)');
+  document.getElementById('hud-cap-b').textContent = captures[1];
+  document.getElementById('hud-cap-w').textContent = captures[2];
+  document.getElementById('hud-moves').textContent = moveHistory.length;
+  const hs = document.getElementById('hud-size'); if (hs) hs.textContent = `${SIZE}×${SIZE}`;
+  document.getElementById('hud-shelter').textContent = state.shelterSaved ? '安全' : '危急';
+  document.getElementById('hud-shelter').style.color = state.shelterSaved ? 'var(--amber)' : 'var(--red)';
+}
+
+function endGameAndScore(resigned) {
+  inGame = false;
+  document.getElementById('game-left-panel').classList.add('hidden');
+  document.getElementById('game-right-panel').classList.add('hidden');
+  document.getElementById('game-bottom-bar').classList.add('hidden');
+  const score = calculateChineseScore();
+  const playerWon = !resigned && score.black > score.white;
+
+  if (state.chapterIdx < CHAPTERS.length - 1) {
+    state.chapterIdx++;
+    showToast(playerWon ? '節點奪回成功！進入下一章' : '強行離線，前往下一節點');
+    showChapterStory();
+    return;
+  }
+
+  let title = '訊號中斷（壞結局）';
+  let desc = '零號核心依舊運轉，地下避難所的最後訊號在電流中消逝……';
+  if (playerWon && state.sideKeys >= 2 && state.shelterSaved) {
+    title = '黎明身份（隱藏結局）';
+    desc = '你在終局取勝並保存了人類與零號的平衡身份，廢都上重新亮起了曙光。';
+  } else if (playerWon && state.coreChoice === 'rewrite' && state.charId === 'raven') {
+    title = '新協議（改寫線）';
+    desc = '芮文成功改寫零號底層規則，機械軍團停止殺戮，轉為守護人類的秩序。';
+  } else if (playerWon && state.coreChoice === 'merge' && state.charId === 'nova') {
+    title = '共生紀元（融合線）';
+    desc = '諾娃成為人類與機械之間的橋樑，廢都上建立了全新的共生秩序。';
+  } else if (playerWon && state.coreChoice === 'destroy') {
+    title = '協議終止（解放線）';
+    desc = '零號核心轟然崩解，機械網路全面失效。人類失去部分科技，但獲得真正的自由。';
+  }
+
+  document.getElementById('end-title').textContent = title;
+  document.getElementById('end-title').setAttribute('data-text', title);
+  document.getElementById('end-desc').textContent = desc;
+  document.getElementById('end-stats').textContent =
+    `終局地數｜黑方 ${score.black.toFixed(1)} ：白方 ${score.white.toFixed(1)} ｜ 同行：${getSelectedChar().name} ｜ 棋盤 ${SIZE}×${SIZE}`;
+  openModal('screen-ending');
+}
+
+/* Init */
+renderCharacterUI();
+initThree();
+document.addEventListener('pointerdown', () => {
+  if (state.audioEnabled) { ensureAudio(); startBGM(); }
+}, { once: true });
+
+</script>
+</body>
+</html>

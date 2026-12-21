@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>1142923-FinalTerm v2 | 霓虹圍獵：零域戰局</title>
+<style>
+  :root{
+    --bg:#05070d; --panel:rgba(8,14,24,.82); --neon:#39ff88; --pink:#ff3df2; --cyan:#35e7ff; --gold:#ffd86b; --text:#eafff7; --muted:#8fb7aa;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;background:#05070d;color:var(--text);overflow:hidden;height:100vh}
+  #bg{position:fixed;inset:0;z-index:0;background:
+    radial-gradient(circle at 20% 20%, rgba(57,255,136,.16), transparent 35%),
+    radial-gradient(circle at 80% 30%, rgba(255,61,242,.14), transparent 35%),
+    radial-gradient(circle at 50% 80%, rgba(53,231,255,.12), transparent 40%),
+    linear-gradient(180deg,#050913 0%,#04060b 100%);}
+  #bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(57,255,136,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(57,255,136,.05) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(circle at center,black 35%,transparent 100%);}
+  #wrap{position:fixed;inset:0;display:grid;grid-template-columns:320px 1fr 320px;grid-template-rows:72px 1fr 72px;gap:12px;padding:14px;z-index:2}
+  .panel{background:var(--panel);border:1px solid rgba(57,255,136,.35);box-shadow:0 0 20px rgba(57,255,136,.08), inset 0 0 30px rgba(53,231,255,.04);backdrop-filter:blur(6px);border-radius:10px}
+  #top{grid-column:1/4;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+  .brand{font-size:22px;font-weight:900;letter-spacing:1px;color:var(--neon);text-shadow:0 0 16px rgba(57,255,136,.55)}
+  .sub{font-size:12px;color:var(--muted)}
+  .btn{background:rgba(57,255,136,.08);border:1px solid rgba(57,255,136,.45);color:var(--text);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:700;letter-spacing:.5px}
+  .btn:hover{background:rgba(57,255,136,.18);box-shadow:0 0 14px rgba(57,255,136,.25)}
+  .btn.pink{border-color:rgba(255,61,242,.55);background:rgba(255,61,242,.1)}
+  .btn.pink:hover{box-shadow:0 0 14px rgba(255,61,242,.28)}
+  .btn.gold{border-color:rgba(255,216,107,.6);background:rgba(255,216,107,.1)}
+  #left,#right{padding:16px;display:flex;flex-direction:column;gap:12px}
+  #center{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  #boardCanvas{width:min(72vw,78vh);height:min(72vw,78vh);max-width:900px;max-height:900px;border-radius:12px;cursor:crosshair}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:14px}
+  .title{font-size:13px;color:var(--cyan);letter-spacing:2px;text-transform:uppercase}
+  .big{font-size:28px;font-weight:900;color:var(--pink);text-shadow:0 0 18px rgba(255,61,242,.45)}
+  .skill{padding:12px;border:1px solid rgba(53,231,255,.3);border-radius:10px;background:rgba(53,231,255,.06);cursor:pointer}
+  .skill:hover{transform:translateY(-1px);box-shadow:0 0 12px rgba(53,231,255,.2)}
+  .skill .name{font-weight:800;color:var(--cyan)}
+  .skill .desc{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .skill .cost{font-size:12px;color:var(--gold);margin-top:6px}
+  #bottom{grid-column:1/4;display:flex;align-items:center;justify-content:center;gap:10px}
+  #overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(2,4,10,.72);backdrop-filter:blur(6px)}
+  .card{width:min(760px,92vw);background:rgba(8,14,24,.94);border:1px solid rgba(57,255,136,.45);border-radius:16px;padding:28px;box-shadow:0 0 40px rgba(57,255,136,.12)}
+  .card h1{font-size:42px;line-height:1.05;color:var(--neon);text-shadow:0 0 24px rgba(57,255,136,.45)}
+  .card p{margin-top:10px;color:#cfeee2;line-height:1.7}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  select{background:#0a1420;color:var(--text);border:1px solid rgba(53,231,255,.45);padding:10px 12px;border-radius:8px;min-width:180px}
+  #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(0,0,0,.75);border:1px solid var(--neon);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.show{opacity:1}
+  .pill{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,216,107,.5);color:var(--gold);font-size:12px;margin-top:8px}
+  @media (max-width:1100px){#wrap{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto auto;overflow:auto}#top,#bottom{grid-column:1}#center{min-height:60vh}#boardCanvas{width:min(92vw,70vh);height:min(92vw,70vh)}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<audio id="bgm" loop preload="auto" src="jazz-bgm.wav"></audio>
+<div id="wrap">
+  <div id="top" class="panel">
+    <div>
+      <div class="brand">1142923-FinalTerm v2 // 霓虹圍獵：零域戰局</div>
+      <div class="sub" id="subtitle">NEON SIEGE — 佔領節點、觸發技能、把敵方 AI 逼入死角</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn" id="btnSound">音樂：開</button>
+      <button class="btn" id="btnMenu">主選單</button>
+    </div>
+  </div>
+
+  <div id="left" class="panel">
+    <div class="title">Pilot / 戰況</div>
+    <div class="big" id="modeName">圍獵模式</div>
+    <div class="pill" id="difficultyPill">難度：困難</div>
+    <div style="margin-top:8px">
+      <div class="stat"><span>回合</span><strong id="turnText">玩家（綠）</strong></div>
+      <div class="stat"><span>玩家提子</span><strong id="capP">0</strong></div>
+      <div class="stat"><span>AI 提子</span><strong id="capA">0</strong></div>
+      <div class="stat"><span>手數</span><strong id="moveCount">0</strong></div>
+      <div class="stat"><span>棋盤</span><strong id="sizeText">13×13</strong></div>
+    </div>
+    <div style="margin-top:auto;font-size:12px;color:var(--muted);line-height:1.7">
+      規則：類圍棋佔地/提子。你是綠色，AI 是粉色。<br>
+      新機制：每局有 3 種技能，能在關鍵時刻逆轉。<br>
+      目標：終局地盤更大，或把 AI 逼到無路可走。
+    </div>
+  </div>
+
+  <div id="center" class="panel">
+    <canvas id="boardCanvas" width="900" height="900"></canvas>
+  </div>
+
+  <div id="right" class="panel">
+    <div class="title">Skills / 戰術技能</div>
+    <div class="skill" id="skillEmp">
+      <div class="name">EMP 脈衝</div>
+      <div class="desc">移除棋盤上一顆敵方棋子（不可移除會立即非法的核心眼位限制略過，直接移除）。</div>
+      <div class="cost">剩餘：<span id="empLeft">1</span></div>
+    </div>
+    <div class="skill" id="skillScan">
+      <div class="name">戰術掃描</div>
+      <div class="desc">標記目前最佳落點提示（本回合高亮）。</div>
+      <div class="cost">剩餘：<span id="scanLeft">2</span></div>
+    </div>
+    <div class="skill" id="skillOver">
+      <div class="name">超頻連打</div>
+      <div class="desc">本回合立即額外下 1 手（連續兩手）。</div>
+      <div class="cost">剩餘：<span id="overLeft">1</span></div>
+    </div>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;">
+      <button class="btn" id="btnPass">虛手 Pass</button>
+      <button class="btn gold" id="btnUndo">悔棋 Undo</button>
+      <button class="btn pink" id="btnResign">投降 Resign</button>
+    </div>
+  </div>
+
+  <div id="bottom" class="panel">
+    <span style="color:var(--muted);font-size:13px">左鍵落子 / 技能啟用後點擊目標 ｜ 目標：比 AI 多地</span>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <div class="title">FinalTerm v2</div>
+    <h1>霓虹圍獵<br>ZERO DOMAIN</h1>
+    <p>這是 2.0 版：不一樣的霓虹戰場、不一樣的 2D 特效、不一樣的技能系統。用圍棋邏輯佔地，但你可以用 EMP、掃描、超頻連打把 AI 打崩。</p>
+    <div class="row">
+      <label>棋盤大小
+        <select id="selSize">
+          <option value="9">9 x 9</option>
+          <option value="13" selected>13 x 13</option>
+          <option value="19">19 x 19</option>
+        </select>
+      </label>
+      <label>難度
+        <select id="selDiff">
+          <option value="1">簡單</option>
+          <option value="2">普通</option>
+          <option value="3" selected>困難</option>
+          <option value="4">地獄</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnStart">開始圍獵</button>
+      <button class="btn pink" id="btnHow">規則說明</button>
+    </div>
+    <p id="howText" style="display:none;font-size:13px;color:#b9d8cc;margin-top:14px">
+      1) 綠方先手，輪流落子。 2) 沒氣的棋會被提走。 3) 禁止自殺與簡單打劫重複。 4) 連續兩次 pass 進入結算（簡化中國規則）。<br>
+      技能：EMP 可直接移除一顆敵子；掃描可顯示推薦點；超頻可連下兩手。
+    </p>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const canvas = document.getElementById('boardCanvas');
+const ctx = canvas.getContext('2d');
+const bgm = document.getElementById('bgm');
+let audioOn = true;
+const ui = {
+  turnText: document.getElementById('turnText'),
+  capP: document.getElementById('capP'),
+  capA: document.getElementById('capA'),
+  moveCount: document.getElementById('moveCount'),
+  sizeText: document.getElementById('sizeText'),
+  difficultyPill: document.getElementById('difficultyPill'),
+  empLeft: document.getElementById('empLeft'),
+  scanLeft: document.getElementById('scanLeft'),
+  overLeft: document.getElementById('overLeft'),
+  toast: document.getElementById('toast'),
+  overlay: document.getElementById('overlay'),
+};
+let SIZE = 13;
+let board = [];
+let turn = 1; // 1 player green, 2 AI pink
+let caps = {1:0,2:0};
+let history = [];
+let ko = '';
+let passes = 0;
+let moves = 0;
+let gameOver = false;
+let diff = 3;
+let skills = {emp:1, scan:2, over:1};
+let pendingSkill = null; // 'emp'
+let extraTurn = 0;
+let hint = null;
+let particles = [];
+let hover = null;
+
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+function inB(r,c){return r>=0&&r<SIZE&&c>=0&&c<SIZE}
+function clone(b){return b.map(r=>r.slice())}
+function ser(b){return b.map(r=>r.join('')).join('|')}
+
+function groupInfo(b,r,c){
+  const color=b[r][c]; if(!color) return {stones:[],libs:new Set()};
+  const st=[[r,c]], seen=new Set([r+','+c]), stones=[], libs=new Set();
+  while(st.length){const [cr,cc]=st.pop(); stones.push([cr,cc]);
+    for(const [dr,dc] of DIRS){const nr=cr+dr,nc=cc+dc; if(!inB(nr,nc)) continue;
+      const key=nr+','+nc; const v=b[nr][nc];
+      if(v===0) libs.add(key);
+      else if(v===color && !seen.has(key)){seen.add(key); st.push([nr,nc]);}
+    }
+  }
+  return {stones, libs};
+}
+
+function tryMove(b,r,c,color,koStr){
+  if(!inB(r,c) || b[r][c]!==0) return null;
+  const n=clone(b); n[r][c]=color; const opp=color===1?2:1; let captured=[];
+  for(const [dr,dc] of DIRS){const nr=r+dr,nc=cc+dc; if(inB(nr,nc)&&n[nr][nc]===opp){const g=groupInfo(n,nr,nc); if(g.libs.size===0) captured=captured.concat(g.stones);}}
+  for(const [cr,cc] of captured) n[cr][cc]=0;
+  const self=groupInfo(n,r,c);
+  if(self.libs.size===0) return null;
+  const s=ser(n); if(s===koStr) return null;
+  return {board:n,captured};
+}
+
+function scoreBoard(b){
+  let black=0, white=6.5; // komi for white/AI
+  const seen = Array.from({length:SIZE},()=>Array(SIZE).fill(false));
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(b[r][c]===1) black++;
+    else if(b[r][c]===2) white++;
+    else if(!seen[r][c]){
+      const q=[[r,c]]; seen[r][c]=true; let area=[]; let owners=new Set();
+      while(q.length){const [cr,cc]=q.pop(); area.push([cr,cc]);
+        for(const [dr,dc] of DIRS){const nr=cr+dr,nc=cc+dc; if(!inB(nr,nc)) continue;
+          if(b[nr][nc]===0 && !seen[nr][nc]){seen[nr][nc]=true; q.push([nr,nc]);}
+          else if(b[nr][nc]!==0) owners.add(b[nr][nc]);
+        }
+      }
+      if(owners.size===1){ if(owners.has(1)) black+=area.length; else white+=area.length; }
+    }
+  }
+  return {black,white};
+}
+
+function toast(msg){
+  ui.toast.textContent=msg; ui.toast.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>ui.toast.classList.remove('show'),1400);
+}
+
+function resetGame(){
+  SIZE = parseInt(document.getElementById('selSize').value,10);
+  diff = parseInt(document.getElementById('selDiff').value,10);
+  board = Array.from({length:SIZE},()=>Array(SIZE).fill(0));
+  turn=1; caps={1:0,2:0}; history=[]; ko=''; passes=0; moves=0; gameOver=false;
+  skills={emp:1, scan: diff<=2?2:2, over:1}; pendingSkill=null; extraTurn=0; hint=null; particles=[];
+  ui.sizeText.textContent = `${SIZE}×${SIZE}`;
+  ui.difficultyPill.textContent = '難度：' + ({1:'簡單',2:'普通',3:'困難',4:'地獄'}[diff]||'困難');
+  syncUI(); draw();
+}
+
+function syncUI(){
+  ui.turnText.textContent = gameOver ? '結束' : (turn===1 ? '玩家（綠）' : 'AI（粉）');
+  ui.turnText.style.color = turn===1 ? 'var(--neon)' : 'var(--pink)';
+  ui.capP.textContent=caps[1]; ui.capA.textContent=caps[2]; ui.moveCount.textContent=moves;
+  ui.empLeft.textContent=skills.emp; ui.scanLeft.textContent=skills.scan; ui.overLeft.textContent=skills.over;
+}
+
+function addParticles(x,y,color,count=14){
+  for(let i=0;i<count;i++) particles.push({x,y,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4,life:1,color});
+}
+
+function boardToCanvas(r,c){
+  const pad = 60; const span = canvas.width - pad*2; const step = span/(SIZE-1);
+  return {x: pad + c*step, y: pad + r*step, step};
+}
+
+function canvasToBoard(x,y){
+  const pad=60, span=canvas.width-pad*2, step=span/(SIZE-1);
+  const c=Math.round((x-pad)/step); const r=Math.round((y-pad)/step);
+  const p=boardToCanvas(r,c);
+  if(!inB(r,c)) return null;
+  const dx=x-p.x, dy=y-p.y; if(Math.sqrt(dx*dx+dy*dy)>step*0.45) return null;
+  return {r,c};
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // board bg
+  const g=ctx.createLinearGradient(0,0,0,canvas.height);
+  g.addColorStop(0,'#2a1030'); g.addColorStop(1,'#120818');
+  roundRect(20,20,canvas.width-40,canvas.height-40,18,g,'rgba(255,121,214,.35)');
+
+  const pad=60, span=canvas.width-pad*2, step=span/(SIZE-1);
+  // grid
+  ctx.strokeStyle='rgba(255,140,220,.55)'; ctx.lineWidth=1.2;
+  for(let i=0;i<SIZE;i++){
+    const p=pad+i*step;
+    ctx.beginPath(); ctx.moveTo(pad,p); ctx.lineTo(pad+span,p); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p,pad); ctx.lineTo(p,pad+span); ctx.stroke();
+  }
+  // star points
+  const stars = SIZE===19 ? [3,9,15] : (SIZE===13 ? [3,6,9] : [2,4,6]);
+  ctx.fillStyle='rgba(255,216,107,.9)';
+  for(const r of stars) for(const c of stars){ if(!inB(r,c)) continue; const p=boardToCanvas(r,c); ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fill(); }
+
+  // hint
+  if(hint && !board[hint.r][hint.c]){
+    const p=boardToCanvas(hint.r,hint.c);
+    ctx.beginPath(); ctx.arc(p.x,p.y,step*0.28,0,Math.PI*2); ctx.strokeStyle='rgba(53,231,255,.95)'; ctx.lineWidth=3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x,p.y,step*0.10,0,Math.PI*2); ctx.fillStyle='rgba(53,231,255,.95)'; ctx.fill();
+  }
+  // hover
+  if(hover && inB(hover.r,hover.c) && board[hover.r][hover.c]===0 && !gameOver){
+    const p=boardToCanvas(hover.r,hover.c);
+    ctx.beginPath(); ctx.arc(p.x,p.y,step*0.34,0,Math.PI*2);
+    ctx.fillStyle = turn===1 ? 'rgba(57,255,136,.18)' : 'rgba(255,61,242,.18)'; ctx.fill();
+  }
+
+  // stones
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v=board[r][c]; if(!v) continue;
+    const p=boardToCanvas(r,c); drawStone(p.x,p.y,step*0.38,v);
+  }
+
+  // particles
+  for(const pt of particles){
+    ctx.globalAlpha=Math.max(0,pt.life); ctx.fillStyle=pt.color;
+    ctx.fillRect(pt.x,pt.y,3,3); ctx.globalAlpha=1;
+  }
+}
+
+function roundRect(x,y,w,h,r,fill,stroke){
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  if(fill){ctx.fillStyle=fill; ctx.fill();} if(stroke){ctx.strokeStyle=stroke; ctx.stroke();}
+}
+function drawStone(x,y,rad,color){
+  const grd=ctx.createRadialGradient(x-rad*0.3,y-rad*0.3,rad*0.2,x,y,rad);
+  if(color===1){ grd.addColorStop(0,'#b7ffd5'); grd.addColorStop(0.35,'#39ff88'); grd.addColorStop(1,'#0d6a3e'); }
+  else { grd.addColorStop(0,'#ffc0f8'); grd.addColorStop(0.35,'#ff4de8'); grd.addColorStop(1,'#6b0a5e'); }
+  ctx.beginPath(); ctx.arc(x,y,rad,0,Math.PI*2); ctx.fillStyle=grd; ctx.fill();
+  ctx.strokeStyle=color===1?'rgba(180,255,220,.9)':'rgba(255,190,250,.9)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x-rad*0.25,y-rad*0.25,rad*0.25,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.22)'; ctx.fill();
+}
+
+function updateParticles(){
+  particles = particles.filter(p=>p.life>0.02);
+  for(const p of particles){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.life-=0.02; }
+}
+
+function placeMove(r,c,color,record=true){
+  const res = tryMove(board,r,c,color,ko);
+  if(!res) return false;
+  if(record) history.push({board:clone(board), caps:{...caps}, turn, ko, passes, moves, skills:{...skills}, extraTurn, hint});
+  const prevKo = ser(board);
+  board = res.board;
+  for(const [cr,cc] of res.captured){ caps[color]++; const p=boardToCanvas(cr,cc); addParticles(p.x,p.y,color===1?'#ff66e8':'#66ffb0',18); }
+  if(res.captured.length){ toast((color===1?'你':'AI')+` 提走 ${res.captured.length} 子！`); }
+  ko = prevKo;
+  passes=0; moves++; hint=null;
+  const p=boardToCanvas(r,c); addParticles(p.x,p.y,color===1?'#39ff88':'#ff3df2',10);
+  if(extraTurn>0 && color===1){ extraTurn--; turn=1; }
+  else { turn = color===1?2:1; }
+  syncUI(); draw();
+  if(turn===2 && !gameOver) setTimeout(aiTurn, 280);
+  return true;
+}
+
+function aiTurn(){
+  if(gameOver || turn!==2) return;
+  const move = pickAiMove();
+  if(!move){ doPass(); return; }
+  placeMove(move.r,move.c,2,true);
+}
+
+function pickAiMove(){
+  let best=null, bestScore=-1e9;
+  const empties=[];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r][c]===0) empties.push({r,c});
+  // small randomization for easy
+  for(const {r,c} of empties){
+    const res=tryMove(board,r,c,2,ko); if(!res) continue;
+    let s = res.captured.length*20;
+    const center = (SIZE-1)/2; s -= (Math.abs(r-center)+Math.abs(c-center))*0.3;
+    // liberties
+    const libs = groupInfo(res.board,r,c).libs.size; s += Math.min(libs,6)*0.8;
+    // adjacency
+    for(const [dr,dc] of DIRS){const nr=r+dr,nc=c+dc; if(!inB(nr,nc)) continue; if(board[nr][nc]===2) s+=1.2; if(board[nr][nc]===1) s+=1.4;}
+    // lookahead for harder
+    if(diff>=3){
+      let worst=9999;
+      let replies=[];
+      for(let rr=0;rr<SIZE;rr++) for(let cc=0;cc<SIZE;cc++){
+        const rep=tryMove(res.board,rr,cc,1,ser(board)); if(!rep) continue;
+        replies.push({rr,cc,score:rep.captured.length*15 + groupInfo(rep.board,rr,cc).libs.size});
+      }
+      replies.sort((a,b)=>b.score-a.score);
+      const lim = diff===4?12:7;
+      for(const rep of replies.slice(0,lim)){
+        const rres=tryMove(res.board,rep.rr,rep.cc,1,ser(board));
+        if(!rres) continue;
+        const sc = scoreBoard(rres.board); // white wants larger white
+        const val = (sc.white - sc.black) - rep.score*0.3;
+        if(val<worst) worst=val;
+      }
+      if(worst<9999) s += worst*0.4;
+    }
+    s += (Math.random()*(diff===1?3:diff===2?1.8:diff===3?0.8:0.2));
+    if(s>bestScore){bestScore=s; best={r,c};}
+  }
+  return best;
+}
+
+function doPass(){
+  if(gameOver) return;
+  history.push({board:clone(board), caps:{...caps}, turn, ko, passes, moves, skills:{...skills}, extraTurn, hint});
+  passes++; moves++; hint=null;
+  toast((turn===1?'你':'AI')+' Pass');
+  if(passes>=2){ endGame(); return; }
+  turn = turn===1?2:1;
+  syncUI(); draw();
+  if(turn===2) setTimeout(aiTurn, 250);
+}
+
+function endGame(){
+  gameOver=true;
+  const sc=scoreBoard(board);
+  const win = sc.black > sc.white;
+  syncUI(); draw();
+  const msg = `結算：綠 ${sc.black.toFixed(1)} / 粉 ${sc.white.toFixed(1)} —— ` + (win?'你贏了！':'AI 獲勝');
+  setTimeout(()=>alert(msg), 100);
+}
+
+function undo(){
+  if(!history.length) return;
+  const steps = (history.length>=2 && turn===1) ? 2 : 1; // undo AI+player when player's turn
+  let st=null;
+  for(let i=0;i<steps && history.length;i++) st=history.pop();
+  if(!st) return;
+  board=st.board; caps=st.caps; turn=st.turn; ko=st.ko; passes=st.passes; moves=st.moves; skills=st.skills; extraTurn=st.extraTurn; hint=st.hint;
+  gameOver=false; syncUI(); draw();
+}
+
+canvas.addEventListener('mousemove', e=>{
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*canvas.width/rect.width;
+  const y=(e.clientY-rect.top)*canvas.height/rect.height;
+  hover = canvasToBoard(x,y); draw();
+});
+canvas.addEventListener('mouseleave', ()=>{ hover=null; draw(); });
+canvas.addEventListener('click', e=>{
+  if(gameOver) return;
+  if(turn!==1) return;
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*canvas.width/rect.width;
+  const y=(e.clientY-rect.top)*canvas.height/rect.height;
+  const pos=canvasToBoard(x,y); if(!pos) return;
+  if(pendingSkill==='emp'){
+    if(board[pos.r][pos.c]!==2){ toast('EMP 只能移除敵方棋子'); return; }
+    history.push({board:clone(board), caps:{...caps}, turn, ko, passes, moves, skills:{...skills}, extraTurn, hint});
+    board[pos.r][pos.c]=0; skills.emp--; pendingSkill=null; moves++; ko=''; hint=null;
+    const p=boardToCanvas(pos.r,pos.c); addParticles(p.x,p.y,'#35e7ff',28);
+    toast('EMP 成功！敵子已移除'); syncUI(); draw();
+    return;
+  }
+  if(!placeMove(pos.r,pos.c,1,true)) toast('這裡不能下（自殺/打劫/佔用）');
+});
+
+// skills
+ document.getElementById('skillEmp').onclick=()=>{
+  if(gameOver||turn!==1) return;
+  if(skills.emp<=0) return toast('EMP 已用完');
+  pendingSkill = pendingSkill==='emp' ? null : 'emp';
+  toast(pendingSkill?'EMP 模式：點一顆敵子移除':'已取消技能');
+ };
+ document.getElementById('skillScan').onclick=()=>{
+  if(gameOver||turn!==1) return;
+  if(skills.scan<=0) return toast('掃描已用完');
+  // find best move
+  let best=null, bestScore=-1e9;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const res=tryMove(board,r,c,1,ko); if(!res) continue;
+    let s=res.captured.length*20 + groupInfo(res.board,r,c).libs.size*0.8;
+    const center=(SIZE-1)/2; s -= (Math.abs(r-center)+Math.abs(c-center))*0.2;
+    if(s>bestScore){bestScore=s; best={r,c};}
+  }
+  if(!best) return toast('沒有可用推薦點');
+  skills.scan--; hint=best; syncUI(); draw(); toast('掃描完成：已標記推薦點');
+ };
+ document.getElementById('skillOver').onclick=()=>{
+  if(gameOver||turn!==1) return;
+  if(skills.over<=0) return toast('超頻已用完');
+  if(extraTurn>0) return toast('超頻已啟動');
+  skills.over--; extraTurn=1; syncUI(); toast('超頻啟動：本回合可連下兩手！');
+ };
+
+// controls
+ document.getElementById('btnPass').onclick=()=>{ if(turn===1) doPass(); };
+ document.getElementById('btnUndo').onclick=undo;
+ document.getElementById('btnResign').onclick=()=>{ if(!gameOver){ gameOver=true; alert('你投降了，AI 獲勝。'); syncUI(); } };
+ document.getElementById('btnStart').onclick=()=>{ ui.overlay.style.display='none'; startAudio(); resetGame(); };
+ document.getElementById('btnHow').onclick=()=>{ const h=document.getElementById('howText'); h.style.display=h.style.display==='none'?'block':'none'; };
+ document.getElementById('btnMenu').onclick=()=>{ ui.overlay.style.display='flex'; };
+ document.getElementById('btnSound').onclick=()=>{
+  audioOn=!audioOn; document.getElementById('btnSound').textContent = audioOn?'音樂：開':'音樂：關';
+  if(audioOn) startAudio(); else bgm.pause();
+ };
+
+function startAudio(){ if(!audioOn) return; bgm.volume=0.9; const p=bgm.play(); if(p&&p.catch) p.catch(()=>{}); }
+document.addEventListener('pointerdown', ()=>{ if(audioOn) startAudio(); }, {once:true});
+
+function loop(){ updateParticles(); draw(); requestAnimationFrame(loop); }
+resetGame(); loop();
+</script>
+</body>
+</html>
