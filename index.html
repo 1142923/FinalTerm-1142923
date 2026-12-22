@@ -376,7 +376,7 @@ function tryMove(b,r,c,color,koStr){
 }
 
 function scoreBoard(b){
-  let p=0,a=7;
+  let p=0,a=10;
   const seen=Array.from({length:SIZE},()=>Array(SIZE).fill(false));
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
     if(b[r][c]===1) p++;
@@ -1119,10 +1119,10 @@ function genMoves(b, color, koStr, limit=20){
 
 function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
   AI_NODES++;
-  if(AI_NODES > 5000) return evalBoard(b);
+  if(AI_NODES > 4500) return evalBoard(b);
   if(depth===0 || passCount>=2) return evalBoard(b);
 
-  const limit = depth >= 4 ? 9 : (depth===3 ? 7 : (depth===2 ? 6 : 5));
+  const limit = depth >= 5 ? 8 : (depth===4 ? 7 : (depth===3 ? 6 : (depth===2 ? 5 : 4)));
   const list = genMoves(b,color,koStr,limit);
   if(list.length===0){
     if(passCount>=1) return evalBoard(b);
@@ -1167,13 +1167,13 @@ function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
 function computerMoveCore(){
   if(over || turn!==2) return;
   AI_NODES = 0; AI_KILLERS = [];
-  const candidates = genMoves(board,2,ko, 20);
+  const candidates = genMoves(board,2,ko, 22);
   if(candidates.length===0){ doPass(true); return; }
 
   let best=null;
   let bestScore=-Infinity;
   // depth 4 on 9x9 for speed+strength
-  const depth = SIZE <= 9 ? 5 : (SIZE<=11 ? 4 : 2);
+  const depth = SIZE <= 9 ? 6 : (SIZE<=11 ? 5 : 3);
   for(let i=0;i<candidates.length;i++){
     const cand = candidates[i];
     let s = searchBestMove(cand.res.board, 1, ser(board), depth-1, -Infinity, Infinity, 0);
