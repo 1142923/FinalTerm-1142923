@@ -1164,59 +1164,77 @@ function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
   }
 }
 
+function fastPlayoutScore(startBoard, startKo, firstColor){
+  let b = startBoard.map(row=>row.slice());
+  let ko = startKo;
+  let cur = firstColor;
+  let passes = 0;
+  let steps = 0;
+  while(steps < SIZE*SIZE*2 && passes < 2){
+    steps++;
+    let chosen = null;
+    for(let attempt=0; attempt<10; attempt++){
+      const r = (Math.random()*SIZE)|0;
+      const c = (Math.random()*SIZE)|0;
+      if(b[r][c]!==0) continue;
+      const res = tryMove(b,r,c,cur,ko);
+      if(!res) continue;
+      const libs = groupInfo(res.board,r,c).libs.size;
+      if(res.captured.length===0 && libs<=1 && Math.random()<0.85) continue;
+      if(isEyeLike(b,r,c,cur) && res.captured.length===0 && Math.random()<0.9) continue;
+      chosen = {res, r, c};
+      break;
+    }
+    if(!chosen){ passes++; cur = cur===1?2:1; continue; }
+    passes = 0;
+    b = chosen.res.board;
+    ko = ser(b);
+    cur = cur===1?2:1;
+  }
+  const sc = scoreBoard(b);
+  return sc.a - sc.p;
+}
+
 function computerMoveCore(){
   if(over || turn!==2) return;
-  AI_NODES = 0; AI_KILLERS = [];
-  const candidates = genMoves(board,2,ko, 22);
-  if(candidates.length===0){ doPass(true); return; }
+  let candidates = genMoves(board,2,ko, 20);
+  candidates = candidates.filter(m=>{
+    const libs = groupInfo(m.res.board,m.r,m.c).libs.size;
+    return !(m.res.captured.length===0 && libs===1);
+  });
+  if(!candidates.length){ doPass(true); return; }
+  candidates.sort((a,b)=>b.pri-a.pri);
+  candidates = candidates.slice(0, 14);
 
-  let best=null;
-  let bestScore=-Infinity;
-  // depth 4 on 9x9 for speed+strength
-  const depth = SIZE <= 9 ? 6 : (SIZE<=11 ? 5 : 3);
-  for(let i=0;i<candidates.length;i++){
-    const cand = candidates[i];
-    let s = searchBestMove(cand.res.board, 1, ser(board), depth-1, -Infinity, Infinity, 0);
-    s += cand.pri * 0.01;
+  let best=null, bestValue=-Infinity;
+  const PLAYOUTS = SIZE<=9 ? 60 : (SIZE<=13 ? 25 : 12);
+
+  for(const cand of candidates){
+    let value = cand.pri * 0.08;
     const libs = groupInfo(cand.res.board,cand.r,cand.c).libs.size;
-    if(libs===1 && cand.res.captured.length===0) s -= 300;
+    if(libs===1 && cand.res.captured.length===0) value -= 120;
 
-    // quick local safety check (avoid immediate recapture)
-    let localDanger = 0;
-    for(const [dr,dc] of DIRS){
-      const nr=cand.r+dr, nc=cand.c+dc;
-      if(!inB(nr,nc)) continue;
-      if(cand.res.board[nr][nc]===1){
-        const g = groupInfo(cand.res.board,nr,nc);
-        if(g.libs.size===1) localDanger += g.stones.length*10;
-      }
+    let sum = 0;
+    for(let i=0;i<PLAYOUTS;i++){
+      sum += fastPlayoutScore(cand.res.board, ser(board), 1);
     }
-    // if our placed stone has 1 lib, see if opponent can capture by playing that lib
-    if(libs===1){
-      for(const [sr,sc2] of groupInfo(cand.res.board,cand.r,cand.c).stones){
-        for(const [dr,dc] of DIRS){
-          const nr=sr+dr,nc=sc2+dc;
-          if(inB(nr,nc) && cand.res.board[nr][nc]===0){
-            const rep=tryMove(cand.res.board,nr,nc,1,ser(board));
-            if(rep && rep.captured.length>0) s -= rep.captured.length*40;
-          }
-        }
-      }
-    }
-    s -= localDanger*0; // keep placeholder (localDanger already reflected)
-    if(s > bestScore){ bestScore=s; best=cand; }
+    value += (sum / PLAYOUTS) * 3.0;
+    value += tacticalScoreForMove(board,cand.r,cand.c,2,cand.res) * 0.3;
+
+    if(value > bestValue){ bestValue=value; best=cand; }
   }
 
   if(!best) best=candidates[0];
   const libs = groupInfo(best.res.board,best.r,best.c).libs.size;
   const capsN = best.res.captured.length;
   let why = `電腦下在 (${best.r+1},${best.c+1})：`;
-  if(capsN>0) why += `因為這手可以吃掉 ${capsN} 顆，直接取得優勢。`;
-  else if(libs<=1) why += `雖然這手氣很少，但在戰術上是必要的選擇。`;
-  else why += `這手保留 ${libs} 氣，同時兼顧攻防與地盤。`;
+  if(capsN>0) why += `這手吃掉 ${capsN} 顆，直接取得優勢。`;
+  else if(libs<=1) why += `雖然氣很少，但這是戰術上必要的選擇。`;
+  else why += `這手保留 ${libs} 氣，並在模擬對局中搶到最多地盤。`;
   setExplain(why);
   applyMove(best.r,best.c,2,best.res);
 }
+
 function doPass(isComputer=false){
   if(over) return;
   passes++; moves++;
