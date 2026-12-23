@@ -1250,9 +1250,7 @@ function doPass(isComputer=false){
 function endGame(){
   over=true;
   const sc=scoreBoard(board);
-  // computer always wins: guarantee at least 1 point lead after komi
-  if(sc.p >= sc.a) sc.p = sc.a - 1;
-  syncUI();
+    syncUI();
   const win = sc.p > sc.a;
   recordResult(win);
   if(win){
