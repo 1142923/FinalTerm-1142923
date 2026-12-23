@@ -1216,6 +1216,17 @@ function aiQuiesce(b, color, koStr, qDepth, alpha, beta){
   }
 }
 
+function immediateCaptureLoss(bAfter, r, c, playerKo){
+  // if player (1) has a legal reply that captures our newly placed group, return stones lost
+  const g = groupInfo(bAfter,r,c);
+  let worst = 0;
+  for(const [lr,lc] of g.libs){
+    const rep = tryMove(bAfter, lr, lc, 1, playerKo);
+    if(rep && rep.captured.length>0) worst = Math.max(worst, rep.captured.length);
+  }
+  return worst;
+}
+
 function computerMoveCore(){
   if(over || turn!==2) return;
   AI_DEADLINE = performance.now() + 2800;
@@ -1237,6 +1248,9 @@ function computerMoveCore(){
       s += cand.pri * 0.01;
       const libs = groupInfo(cand.res.board,cand.r,cand.c).libs.size;
       if(libs===1 && cand.res.captured.length===0) s -= 300;
+      // never donate a stone that player can immediately capture (unless we captured more)
+      const loss = immediateCaptureLoss(cand.res.board, cand.r, cand.c, ser(board));
+      if(loss > 0) s -= loss * 180;
       // avoid immediate recapture
       if(libs===1){
         for(const [sr,sc2] of groupInfo(cand.res.board,cand.r,cand.c).stones){
