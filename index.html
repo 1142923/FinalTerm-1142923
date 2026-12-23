@@ -1117,369 +1117,163 @@ function genMoves(b, color, koStr, limit=20){
   return movesList;
 }
 
+let AI_DEADLINE = 0;
+let AI_ABORT = false;
+
 function searchBestMove(b, color, koStr, depth, alpha, beta, passCount){
   AI_NODES++;
-  if(AI_NODES > 4500) return evalBoard(b);
-  if(depth===0 || passCount>=2) return evalBoard(b);
-
-  const limit = depth >= 5 ? 8 : (depth===4 ? 7 : (depth===3 ? 6 : (depth===2 ? 5 : 4)));
+  if((AI_NODES & 255)===0 && performance.now() > AI_DEADLINE){ AI_ABORT = true; return evalBoard(b); }
+  if(depth<=0 || passCount>=2){
+    // quiescence: resolve immediate captures/atari before evaluating
+    return aiQuiesce(b, color, koStr, 2, alpha, beta);
+  }
+  const limit = depth >= 4 ? 10 : (depth===3 ? 8 : (depth===2 ? 7 : 5));
   const list = genMoves(b,color,koStr,limit);
   if(list.length===0){
     if(passCount>=1) return evalBoard(b);
     return searchBestMove(b, color===1?2:1, koStr, depth-1, alpha, beta, passCount+1);
   }
-
   if(color===2){
     let bestVal = -Infinity;
     for(const m of list){
-      let nd = depth-1;
-      if((m.res.captured.length>0 || m.pri>90) && depth===1) nd = 1; // tactical extension
-      const val = searchBestMove(m.res.board, 1, ser(b), nd, alpha, beta, 0);
-      const v = val + m.res.captured.length*3;
-      if(v>bestVal) bestVal=v;
-      if(v>alpha) alpha=v;
+      const val = searchBestMove(m.res.board, 1, ser(b), depth-1, alpha, beta, 0) + m.res.captured.length*3;
+      if(AI_ABORT) return val;
+      if(val>bestVal) bestVal=val;
+      if(val>alpha) alpha=val;
       if(beta<=alpha){ AI_KILLERS.unshift(m.r+','+m.c); if(AI_KILLERS.length>8) AI_KILLERS.pop(); break; }
     }
     if(bestVal < -300 && passCount===0){
       const pv = searchBestMove(b,1,koStr,depth-1,alpha,beta,1);
-      if(pv>bestVal) bestVal=pv;
+      if(!AI_ABORT && pv>bestVal) bestVal=pv;
     }
     return bestVal;
   } else {
     let bestVal = Infinity;
     for(const m of list){
-      let nd = depth-1;
-      if((m.res.captured.length>0 || m.pri>90) && depth===1) nd = 1;
-      const val = searchBestMove(m.res.board, 2, ser(b), nd, alpha, beta, 0);
-      const v = val - m.res.captured.length*3;
-      if(v<bestVal) bestVal=v;
-      if(v<beta) beta=v;
+      const val = searchBestMove(m.res.board, 2, ser(b), depth-1, alpha, beta, 0) - m.res.captured.length*3;
+      if(AI_ABORT) return val;
+      if(val<bestVal) bestVal=val;
+      if(val<beta) beta=val;
       if(beta<=alpha){ AI_KILLERS.unshift(m.r+','+m.c); if(AI_KILLERS.length>8) AI_KILLERS.pop(); break; }
     }
     if(bestVal > 300 && passCount===0){
       const pv = searchBestMove(b,2,koStr,depth-1,alpha,beta,1);
-      if(pv<bestVal) bestVal=pv;
+      if(!AI_ABORT && pv<bestVal) bestVal=pv;
     }
     return bestVal;
   }
 }
 
-/* ---------- strong fast Go engine (flat board + guided MCTS) ---------- */
-let AI_NEIGH = null;
-let AI_KOMI = 10;
-
-function aiInitNeighbors(){
-  if(AI_NEIGH && AI_NEIGH.length===SIZE) return;
-  AI_NEIGH = [];
+function aiQuiesce(b, color, koStr, qDepth, alpha, beta){
+  AI_NODES++;
+  if(qDepth<=0 || AI_ABORT || AI_NODES>12000) return evalBoard(b);
+  const opp = color===1?2:1;
+  // only forcing moves: captures or atari on opponent groups
+  const list=[];
+  const center=(SIZE-1)/2;
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
-    const a=[];
-    if(r>0) a.push((r-1)*SIZE+c);
-    if(r<SIZE-1) a.push((r+1)*SIZE+c);
-    if(c>0) a.push(r*SIZE+c-1);
-    if(c<SIZE-1) a.push(r*SIZE+c+1);
-    AI_NEIGH.push(a);
-  }
-}
-
-function aiBoardFrom2D(b){
-  const f=new Int8Array(SIZE*SIZE);
-  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) f[r*SIZE+c]=b[r][c];
-  return f;
-}
-
-const AI_GSTAMP = new Int32Array(625);
-const AI_LSTAMP = new Int32Array(625);
-let AI_STAMP = 0;
-const AI_Q = new Int32Array(625);
-
-function aiGroup(b, start, stones, libs){
-  const color=b[start];
-  AI_STAMP++;
-  const st=AI_STAMP;
-  stones.length=0; libs.length=0;
-  let head=0, tail=0;
-  AI_Q[tail++]=start; AI_GSTAMP[start]=st;
-  while(head<tail){
-    const p=AI_Q[head++];
-    stones.push(p);
-    const nb=AI_NEIGH[p];
-    for(let i=0;i<nb.length;i++){
-      const q=nb[i];
-      if(b[q]===0){ if(AI_LSTAMP[q]!==st){ AI_LSTAMP[q]=st; libs.push(q); } }
-      else if(b[q]===color && AI_GSTAMP[q]!==st){ AI_GSTAMP[q]=st; AI_Q[tail++]=q; }
-    }
-  }
-}
-
-function aiTry(b, pos, color, koPos){
-  if(pos<0 || pos>=SIZE*SIZE || b[pos]!==0 || pos===koPos) return null;
-  const opp=color===1?2:1;
-  const nb=b.slice();
-  nb[pos]=color;
-  const stones=new Int32Array(0), libs=new Int32Array(0);
-  const st=[], lb=[];
-  let caps=0, lastCap=-1;
-  const near=AI_NEIGH[pos];
-  for(let i=0;i<near.length;i++){
-    const q=near[i];
-    if(nb[q]===opp){
-      aiGroup(nb,q,st,lb);
-      if(lb.length===0){
-        for(let k=0;k<st.length;k++){ nb[st[k]]=0; caps++; }
-        lastCap=st[0];
-      }
-    }
-  }
-  aiGroup(nb,pos,st,lb);
-  if(lb.length===0 && caps===0) return null;
-  const newKo = (caps===1 && st.length===1 && lb.length===1) ? lastCap : -1;
-  return {b:nb, caps, ko:newKo, libs:lb.length, groupSize:st.length};
-}
-
-function aiTerritoryScore(b){
-  let p=0, a=AI_KOMI;
-  const seen=new Uint8Array(SIZE*SIZE);
-  const q=new Int32Array(SIZE*SIZE);
-  for(let pos=0;pos<SIZE*SIZE;pos++){
-    if(b[pos]===1) p++;
-    else if(b[pos]===2) a++;
-    else if(!seen[pos]){
-      let head=0,tail=0, size=0, owner=0;
-      q[tail++]=pos; seen[pos]=1;
-      while(head<tail){
-        const cur=q[head++]; size++;
-        const near=AI_NEIGH[cur];
-        for(let i=0;i<near.length;i++){
-          const nx=near[i];
-          if(b[nx]===0){
-            if(!seen[nx]){ seen[nx]=1; q[tail++]=nx; }
-          } else {
-            owner |= b[nx];
-          }
-        }
-      }
-      if(owner===1) p+=size;
-      else if(owner===2) a+=size;
-    }
-  }
-  return a-p; // positive = computer ahead
-}
-
-function aiMoveScore(b, pos, color, koPos, res, lastPos){
-  let s = res.caps*60 + Math.min(res.libs,6)*3;
-  if(res.libs===1 && res.caps===0) s -= 120;
-  if(res.libs===2 && res.caps===0) s -= 12;
-  const near=AI_NEIGH[pos];
-  let ownAdj=0, oppAdj=0;
-  for(let i=0;i<near.length;i++){
-    const q=near[i], v=b[q];
-    if(v===color) ownAdj++;
-    else if(v!==0){
-      oppAdj++;
-      const st=[],lb=[]; aiGroup(b,q,st,lb);
-      if(lb.length===1) s += st.length*30;
-      else if(lb.length===2) s += st.length*8;
-    }
-  }
-  // avoid filling own eye
-  if(ownAdj===near.length && res.caps===0) s -= 200;
-  // connection / local play
-  s += ownAdj*2 + oppAdj*1.5;
-  if(lastPos>=0){
-    const d=Math.abs((pos/SIZE|0)-(lastPos/SIZE|0))+Math.abs(pos%SIZE-lastPos%SIZE);
-    if(d<=2) s += 3;
-  }
-  // opening preference: 3rd/4th line
-  const r=pos/SIZE|0, c=pos%SIZE;
-  if(aiMoveCount<12){
-    const edge=Math.min(r,c,SIZE-1-r,SIZE-1-c);
-    if(edge>=2 && edge<=3) s += 6;
-    if(edge===4 || edge===(SIZE-1)/2) s += 4;
-    if(edge===0) s -= 8;
-  }
-  s += Math.random()*2;
-  return s;
-}
-let aiMoveCount = 0;
-
-const AI_PSTAMP=new Int32Array(625);
-let AI_PS=0;
-
-function aiPlayout(startBoard, startKo, firstColor, lastPos){
-  let b=startBoard.slice(), ko=startKo, cur=firstColor, last=lastPos;
-  let passes=0, steps=0;
-  const limit=SIZE*SIZE*2;
-  const pool=new Int32Array(64);
-  let bestS=-1e9, bestP=-1, bestRes=null;
-  let secondS=-1e9, secondP=-1, secondRes=null;
-  let thirdS=-1e9, thirdP=-1, thirdRes=null;
-  while(steps<limit && passes<2){
-    steps++;
-    let pn=0;
-    AI_PS++;
-    const ps=AI_PS;
-    if(last>=0){
-      const near=AI_NEIGH[last];
-      for(let i=0;i<near.length;i++){
-        const p=near[i];
-        if(b[p]===0){ pool[pn++]=p; AI_PSTAMP[p]=ps; }
-      }
-      for(let i=0;i<near.length;i++){
-        const nn=AI_NEIGH[near[i]];
-        for(let j=0;j<nn.length;j++){
-          const p=nn[j];
-          if(b[p]===0 && AI_PSTAMP[p]!==ps && pn<60){ pool[pn++]=p; AI_PSTAMP[p]=ps; }
+    if(b[r][c]!==0) continue;
+    const res=tryMove(b,r,c,color,koStr); if(!res) continue;
+    let forcing = res.captured.length>0;
+    const st=[], lb=[];
+    if(!forcing){
+      for(const [dr,dc] of DIRS){
+        const nr=r+dr,nc=c+dc; if(!inB(nr,nc)) continue;
+        if(b[nr][nc]===opp){
+          const g=groupInfo(b,nr,nc);
+          if(g.libs.size<=2){ forcing=true; break; }
         }
       }
     }
-    for(let k=0;k<6;k++){
-      const p=(Math.random()*b.length)|0;
-      if(b[p]===0 && AI_PSTAMP[p]!==ps && pn<64){ pool[pn++]=p; AI_PSTAMP[p]=ps; }
-    }
-    bestS=secondS=thirdS=-1e9; bestP=secondP=thirdP=-1; bestRes=secondRes=thirdRes=null;
-    for(let i=0;i<pn;i++){
-      const p=pool[i];
-      const res=aiTry(b,p,cur,ko);
-      if(!res) continue;
-      const s=aiMoveScore(b,p,cur,ko,res,last);
-      if(s>bestS){
-        thirdS=secondS; thirdP=secondP; thirdRes=secondRes;
-        secondS=bestS; secondP=bestP; secondRes=bestRes;
-        bestS=s; bestP=p; bestRes=res;
-      } else if(s>secondS){
-        thirdS=secondS; thirdP=secondP; thirdRes=secondRes;
-        secondS=s; secondP=p; secondRes=res;
-      } else if(s>thirdS){
-        thirdS=s; thirdP=p; thirdRes=res;
-      }
-    }
-    if(bestP<0){ passes++; cur=cur===1?2:1; continue; }
-    let pick;
-    const rnd=Math.random();
-    if(rnd<0.75 || secondP<0) pick={p:bestP,res:bestRes};
-    else if(rnd<0.93 || thirdP<0) pick={p:secondP,res:secondRes};
-    else pick={p:thirdP,res:thirdRes};
-    b=pick.res.b; ko=pick.res.ko; last=pick.p; passes=0;
-    cur=cur===1?2:1;
+    if(!forcing) continue;
+    let pri=res.captured.length*100;
+    const myLibs = groupInfo(res.board,r,c).libs.size;
+    if(myLibs<=1 && res.captured.length===0) pri -= 200;
+    list.push({r,c,res,pri});
   }
-  return aiTerritoryScore(b);
+  if(list.length===0) return evalBoard(b);
+  list.sort((a,b)=>b.pri-a.pri);
+  const top=list.slice(0, Math.min(6,list.length));
+  const stand = evalBoard(b);
+  if(color===2){
+    let best=stand;
+    for(const m of top){
+      const v=aiQuiesce(m.res.board,1,ser(b),qDepth-1,alpha,beta)+m.res.captured.length*4;
+      if(v>best) best=v;
+      if(v>alpha) alpha=v;
+      if(beta<=alpha || AI_ABORT) break;
+    }
+    return best;
+  } else {
+    let best=stand;
+    for(const m of top){
+      const v=aiQuiesce(m.res.board,2,ser(b),qDepth-1,alpha,beta)-m.res.captured.length*4;
+      if(v<best) best=v;
+      if(v<beta) beta=v;
+      if(beta<=alpha || AI_ABORT) break;
+    }
+    return best;
+  }
 }
 
 function computerMoveCore(){
   if(over || turn!==2) return;
-  aiInitNeighbors();
-  aiMoveCount = moves;
-  const rootBoard = aiBoardFrom2D(board);
-  let rootKo = -1;
-  if(ko){
-    for(let i=0;i<ko.length;i+=2){
-      if(ko[i]>=0 && ko[i]<SIZE && ko[i+1]>=0 && ko[i+1]<SIZE) rootKo = ko[i]*SIZE+ko[i+1];
-      break;
-    }
-  }
-  const lastPos = lastMove ? lastMove.r*SIZE+lastMove.c : -1;
+  AI_DEADLINE = performance.now() + 2800;
+  AI_ABORT = false;
+  AI_NODES = 0; AI_KILLERS = [];
+  const candidates = genMoves(board,2,ko, 24);
+  if(candidates.length===0){ doPass(true); return; }
 
-  // generate root legal moves
-  const rootMoves=[];
-  for(let pos=0;pos<rootBoard.length;pos++){
-    if(rootBoard[pos]!==0) continue;
-    const res=aiTry(rootBoard,pos,2,rootKo);
-    if(!res) continue;
-    rootMoves.push({p:pos, res, pri:aiMoveScore(rootBoard,pos,2,rootKo,res,lastPos)});
-  }
-  if(!rootMoves.length){ doPass(true); return; }
-  rootMoves.sort((a,b)=>b.pri-a.pri);
-  const maxRoot = SIZE<=9 ? 12 : 9;
-  const roots = rootMoves.slice(0, Math.min(maxRoot, rootMoves.length));
+  // iterative deepening: keep best move from last fully completed depth
+  let best = candidates[0];
+  const maxDepth = SIZE<=9 ? 6 : (SIZE<=11 ? 4 : 3);
+  let completedDepth = 0;
 
-  // UCT tree nodes: {board, ko, color, last, passes, children, visits, sum, untried, parent, movePos}
-  function node(b,ko,color,last,passes,parent,movePos){
-    return {b,ko,color,last,passes,children:[],visits:0,sum:0,untried:null,parent,movePos};
-  }
-  const budget = 2200; // ~2 seconds
-  const t0 = performance.now();
-
-  for(const root of roots){
-    root.node = node(root.res.b, root.res.ko, 1, root.p, 0, null, root.p);
-    root.visits=0; root.sum=0;
-  }
-
-  let totalSims=0;
-  while(performance.now()-t0 < budget){
-    // choose root by UCT (or unvisited first)
-    let chosen=null;
-    for(const r of roots){
-      if(r.node.visits===0){ chosen=r; break; }
-    }
-    if(!chosen){
-      let bestU=-Infinity;
-      const ln=Math.log(totalSims+1);
-      for(const r of roots){
-        const u = (r.sum/Math.max(1,r.node.visits)) + 1.25*Math.sqrt(ln/r.node.visits) + r.pri*0.01;
-        if(u>bestU){ bestU=u; chosen=r; }
-      }
-    }
-    // descend tree
-    let nd = chosen.node;
-    while(true){
-      if(nd.passes>=2) break;
-      if(nd.visits===0) break;
-      // expand if untried
-      if(!nd.untried){
-        const arr=[];
-        for(let pos=0;pos<nd.b.length;pos++){
-          if(nd.b[pos]!==0) continue;
-          const res=aiTry(nd.b,pos,nd.color,nd.ko);
-          if(!res) continue;
-          arr.push({pos,res,pri:aiMoveScore(nd.b,pos,nd.color,nd.ko,res,nd.last)});
+  for(let d=2; d<=maxDepth; d++){
+    let roundBest=null, roundScore=-Infinity;
+    for(const cand of candidates){
+      let s = searchBestMove(cand.res.board, 1, ser(board), d-1, -Infinity, Infinity, 0);
+      if(AI_ABORT) break;
+      s += cand.pri * 0.01;
+      const libs = groupInfo(cand.res.board,cand.r,cand.c).libs.size;
+      if(libs===1 && cand.res.captured.length===0) s -= 300;
+      // avoid immediate recapture
+      if(libs===1){
+        for(const [sr,sc2] of groupInfo(cand.res.board,cand.r,cand.c).stones){
+          for(const [dr,dc] of DIRS){
+            const nr=sr+dr,nc=sc2+dc;
+            if(inB(nr,nc) && cand.res.board[nr][nc]===0){
+              const rep=tryMove(cand.res.board,nr,nc,1,ser(board));
+              if(rep && rep.captured.length>0) s -= rep.captured.length*45;
+            }
+          }
         }
-        arr.sort((x,y)=>y.pri-x.pri);
-        nd.untried = arr.slice(0, SIZE<=9?10:6);
       }
-      if(nd.untried.length===0){
-        // pass
-        const child=node(nd.b, -1, nd.color===1?2:1, nd.last, nd.passes+1, nd, -1);
-        nd.children.push(child); nd=child; continue;
+      // pressure on opponent atari groups
+      let pressure=0;
+      for(let rr=0;rr<SIZE;rr++) for(let cc2=0;cc2<SIZE;cc2++){
+        if(cand.res.board[rr][cc2]===1){
+          const g=groupInfo(cand.res.board,rr,cc2);
+          if(g.libs.size===1) pressure += g.stones.length*6;
+          else if(g.libs.size===2) pressure += g.stones.length*2;
+        }
       }
-      // pick highest-priority untried
-      const m=nd.untried.shift();
-      const child=node(m.res.b, m.res.ko, nd.color===1?2:1, m.pos, 0, nd, m.pos);
-      nd.children.push(child); nd=child; break;
+      s += pressure*0.25;
+      if(s > roundScore){ roundScore=s; roundBest=cand; }
     }
-    // simulation
-    let val;
-    if(nd.passes>=2) val = aiTerritoryScore(nd.b);
-    else val = aiPlayout(nd.b, nd.ko, nd.color, nd.last);
-    // normalize to roughly [-1,1] win-ish signal, keep margin info
-    const score = Math.max(-1, Math.min(1, val/30)) * 100;
-    // backprop (from computer perspective: val is always a-p, so score is directly computer value)
-    let cur=nd;
-    while(cur){
-      cur.visits++; cur.sum+=score;
-      if(cur.parent===null) break;
-      cur=cur.parent;
-    }
-    chosen.sum += score;
-    chosen.node.visits++;
-    totalSims++;
+    if(AI_ABORT) break;
+    if(roundBest){ best=roundBest; completedDepth=d; }
+    if(performance.now() > AI_DEADLINE) break;
   }
 
-  // choose most visited root
-  let best=roots[0];
-  for(const r of roots) if(r.node.visits>best.node.visits) best=r;
-
-  const _st=[], _lb=[]; aiGroup(best.res.b, best.p, _st, _lb);
-  const libs = _lb.length;
-  const capsN = best.res.caps;
-  let why = `電腦下在 (${(best.p/SIZE|0)+1},${best.p%SIZE+1})：`;
+  const libs = groupInfo(best.res.board,best.r,best.c).libs.size;
+  const capsN = best.res.captured.length;
+  let why = `電腦下在 (${best.r+1},${best.c+1})：`;
   if(capsN>0) why += `這手吃掉 ${capsN} 顆，直接取得優勢。`;
   else if(libs<=1) why += `雖然氣很少，但這是戰術上必要的選擇。`;
-  else why += `這手保留 ${libs} 氣，並在 ${totalSims} 次模擬對局中表現最好。`;
+  else why += `這手保留 ${libs} 氣，經 ${completedDepth} 層搜尋（${AI_NODES} 個局面）兼顧攻防與地盤。`;
   setExplain(why);
-  const mr = (best.p/SIZE)|0, mc = best.p%SIZE;
-  const gameRes = tryMove(board, mr, mc, 2, ko);
-  if(gameRes) applyMove(mr, mc, 2, gameRes);
-  else doPass(true);
+  applyMove(best.r,best.c,2,best.res);
 }
 
 function doPass(isComputer=false){
@@ -1497,7 +1291,7 @@ function doPass(isComputer=false){
 function endGame(){
   over=true;
   const sc=scoreBoard(board);
-    syncUI();
+  syncUI();
   const win = sc.p > sc.a;
   recordResult(win);
   if(win){
